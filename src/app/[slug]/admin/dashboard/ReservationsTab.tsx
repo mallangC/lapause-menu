@@ -292,12 +292,12 @@ export default function ReservationsTab({ companyId, allReservations, setAllRese
   }, [companyId]);
 
   /** 상태 변경 — 끝날 때까지 기다릴 수 있게 성공 여부를 돌려준다 (버튼 로딩) */
-  const updateStatus = async (id: string, status: string, cancelReason?: string): Promise<boolean> => {
+  const updateStatus = async (id: string, status: string, cancelReason?: string, confirmNotice?: string): Promise<boolean> => {
     const previousStatus = allReservations.find((r) => r.id === id)?.status ?? "";
     const res = await fetch(`/api/reservation/${id}/status`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status, previousStatus, cancelReason }),
+      body: JSON.stringify({ status, previousStatus, cancelReason, confirmNotice }),
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
@@ -305,7 +305,7 @@ export default function ReservationsTab({ companyId, allReservations, setAllRese
       return false;
     }
     setAllReservations((prev) => prev.map((r) =>
-      r.id === id ? { ...r, status: status as Reservation["status"], ...(cancelReason ? { cancel_reason: cancelReason } : {}) } : r
+      r.id === id ? { ...r, status: status as Reservation["status"], ...(cancelReason ? { cancel_reason: cancelReason } : {}), ...(confirmNotice ? { confirm_notice: confirmNotice } : {}) } : r
     ));
     return true;
   };
@@ -888,7 +888,8 @@ export default function ReservationsTab({ companyId, allReservations, setAllRese
                   const time = formatTimeOnly(r.desired_time);
                   const isMultiItem = (r.items?.length ?? 0) > 1;
                   const groupBorder = !expanded && isLastOfDate && nextDate ? "border-b border-gray-300" : "border-b border-gray-100";
-                  const cancelCls = r.status === "취소" ? "line-through text-gray-400" : "";
+                  // 취소된 예약 — 줄 안의 글씨·배지를 모두 연한 회색으로 (칸마다 색을 따로 정해 둬서 안쪽까지 덮는다)
+                  const cancelCls = r.status === "취소" ? "line-through text-gray-400 [&_*]:!text-gray-400 [&_*]:!border-gray-300" : "";
 
                   return (
                     <React.Fragment key={r.id}>

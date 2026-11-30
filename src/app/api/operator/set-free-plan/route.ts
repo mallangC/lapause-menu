@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient as createServerAuthClient } from "@/lib/supabase/server";
 import { createClient } from "@supabase/supabase-js";
 import { purgeMenuCacheByCompanyId } from "@/lib/menuCache";
+import { addOwnerNotice } from "@/lib/ownerNotice";
 
 async function verifyOperator() {
   const supabase = await createServerAuthClient();
@@ -51,6 +52,14 @@ export async function POST(request: NextRequest) {
     amount: 0,
     success: true,
     reason: "운영자가 Free 플랜으로 수동 전환",
+  });
+
+  // 사장님 알림 종에 'Flo.Aide 소식'으로 알린다
+  await addOwnerNotice(adminClient, {
+    companyId,
+    kind: "free",
+    title: "Free 플랜으로 바뀌었어요",
+    body: "결제 없이 모든 기능을 계속 이용할 수 있어요. 등록된 카드로 자동 결제되지 않아요.",
   });
 
   // 구독 상태가 바뀌면 공개 메뉴판(영업 중/서비스 중지) 캐시도 비운다

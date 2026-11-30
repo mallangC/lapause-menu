@@ -1,9 +1,15 @@
 import { SolapiMessageService } from "solapi";
+import { CONFIRM_NOTICE_ENABLED } from "@/lib/confirmNotice";
 
 // 검수 완료 후 템플릿 ID 입력
 const TEMPLATES = {
   /** 고객 → 예약 확정 시 발송 (#{주차정보} 줄 · [주문 확인하기] 버튼 https://www.flo-aide.com/#{LINK}, #{LINK} = 매장/order/주문코드) */
   RESERVATION_RECEIVED: "KA01TP261119215013966yyrjZOj2BJf",
+  /**
+   * 고객 → 예약 확정 시 발송 (위 템플릿 + 📌 예약 확인 정보 바로 아래 #{안내사항}) — ⚠️ 검수 대기 중
+   * src/lib/confirmNotice.ts CONFIRM_NOTICE_ENABLED 를 true 로 바꾸면 위 템플릿 대신 이걸 쓴다
+   */
+  RESERVATION_RECEIVED_WITH_NOTICE: "KA01TP2611300637082474I0L26NEiqw",
   /** 사장님 → 새 예약 접수 시 발송 (#{결제방법} 줄 포함) */
   RESERVATION_CONFIRMED_OWNER: "KA01TP261107025454875hEQUY4ULrB4",
   /** 고객 → 예약 취소 시 발송 */
@@ -89,6 +95,7 @@ export async function sendReservationReceived({
   afterHoursNote,
   unattendedNote,
   orderLink,
+  notice,
 }: {
   to: string;
   ordererName: string;
@@ -107,6 +114,8 @@ export async function sendReservationReceived({
   unattendedNote?: string | null;
   /** 주문 확인 페이지 경로 '매장/order/주문코드' — [주문 확인하기] 버튼 #{LINK} */
   orderLink: string;
+  /** 사장님이 확정하면서 적은 안내 사항 (비면 그 줄이 빠진다) — 새 템플릿을 쓸 때만 */
+  notice?: string | null;
 }) {
   // #{주차정보} 칸 — 주문에 맞는 안내를 줄줄이 (마지막 연락 줄은 늘 들어가서 칸이 비지 않는다)
   //  · 주차 정보가 있으면 → 주차 : 가능
@@ -121,8 +130,10 @@ export async function sendReservationReceived({
   lines.push(companyPhone ? `궁금한 점은 매장으로 연락 주세요 : ${companyPhone}` : "궁금한 점은 매장으로 연락 주세요.");
   return sendAlimtalk({
     to,
-    templateId: TEMPLATES.RESERVATION_RECEIVED,
+    templateId: CONFIRM_NOTICE_ENABLED ? TEMPLATES.RESERVATION_RECEIVED_WITH_NOTICE : TEMPLATES.RESERVATION_RECEIVED,
     variables: {
+      // #{안내사항} — 주문 금액 아래 빈 줄 + 제목 + 내용을 통째로 (비우면 그 줄이 통째로 빠지는 걸 테스트 발송으로 확인함)
+      ...(CONFIRM_NOTICE_ENABLED ? { "#{안내사항}": notice?.trim() ? `\n📝 안내 사항\n${notice.trim()}` : "" } : {}),
       "#{LINK}": orderLink,
       "#{주차정보}": lines.join("\n"),
       "#{고객성함}": ordererName,

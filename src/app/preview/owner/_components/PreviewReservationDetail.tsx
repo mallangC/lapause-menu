@@ -8,6 +8,7 @@ import { STATUS_OPTIONS } from "@/app/[slug]/admin/dashboard/reservations/consta
 import { formatDateHeader, formatDateTime, formatPhone, formatTimeOnly } from "@/app/[slug]/admin/dashboard/reservations/utils";
 import CopyButton from "@/app/[slug]/admin/dashboard/reservations/CopyButton";
 import { FLOWER_COLOR_MAP } from "@/lib/constants";
+import { CONFIRM_NOTICE_ENABLED, CONFIRM_NOTICE_MAX } from "@/lib/confirmNotice";
 import { findMockProduct } from "../_mockReservations";
 import { RV_PAYLINK_EVENT } from "../ReservationsCoach";
 
@@ -94,8 +95,6 @@ export default function PreviewReservationDetail({
   mobileSummary = false,
 }: Props) {
   const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
-  // 주문 정보(채널·경로·유입 등) 펼침 — 늘 접힌 채 시작
-  const [showOrderInfo, setShowOrderInfo] = useState(false);
   const statusDropdownRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -183,8 +182,11 @@ export default function PreviewReservationDetail({
     }
   };
 
+  // 확정 때 손님께 보낼 안내 사항 — 미리보기는 화면에서만 (실제 화면과 같은 입력칸)
+  const [confirmNotice, setConfirmNotice] = useState("");
   const handleConfirmYes = () => {
     setShowConfirmModal(false);
+    setConfirmNotice("");
     if (pendingStatus === "취소") {
       setCancelReason("");
       setShowCancelModal(true);
@@ -370,6 +372,31 @@ export default function PreviewReservationDetail({
                     ? `${r.delivery_type === "배송" ? "배송 완료" : "픽업 완료"}로 바꿀까요?`
                     : "예약이 확정됩니다. 변경하시겠습니까?"}
               </p>
+            )}
+            {/* 확정 — 손님 요청을 보며 안내 사항을 적으면 확정 알림톡에 함께 간다 (실제 화면과 같음) */}
+            {pendingStatus === "준비중" && CONFIRM_NOTICE_ENABLED && (
+              <div className="space-y-2">
+                {r.requests && (
+                  <div>
+                    <p className="text-xs text-gray-400 mb-1">손님 요청</p>
+                    <p className="text-sm text-gray-700 bg-gray-50 rounded-lg px-3 py-2 whitespace-pre-wrap break-keep">{r.requests}</p>
+                  </div>
+                )}
+                <div>
+                  <p className="text-xs text-gray-400 mb-1">손님께 전할 안내 사항 (선택)</p>
+                  <textarea
+                    value={confirmNotice}
+                    onChange={(e) => setConfirmNotice(e.target.value.slice(0, CONFIRM_NOTICE_MAX))}
+                    rows={3}
+                    placeholder={"예) 파란색 꽃은 구하기 어려워 하늘색 계열로 준비할게요."}
+                    className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-gray-400 resize-none"
+                  />
+                  <div className="flex justify-between gap-2 text-[11px] text-gray-400">
+                    <span className="break-keep">확정 알림톡에 함께 보내져요. 할인·이벤트 같은 광고 문구는 보낼 수 없어요.</span>
+                    <span className="shrink-0">{confirmNotice.length}/{CONFIRM_NOTICE_MAX}</span>
+                  </div>
+                </div>
+              </div>
             )}
             <div className="flex gap-2">
               <button type="button" onClick={handleConfirmYes} className="flex-1 bg-gold-500 text-white py-2 rounded-xl text-sm font-medium hover:bg-gold-600 transition-colors">네</button>
@@ -574,6 +601,12 @@ export default function PreviewReservationDetail({
                   <Row label="요청 사항"><span className="whitespace-pre-wrap">{r.requests}</span></Row>
                 </div>
               )}
+              {/* 확정할 때 손님께 보낸 안내 사항 (실제 화면과 같음) */}
+              {r.confirm_notice && (
+                <div className="pt-2 border-t border-gray-50">
+                  <Row label="보낸 안내"><span className="whitespace-pre-wrap">{r.confirm_notice}</span></Row>
+                </div>
+              )}
             </SectionCard>
 
             {/* 배송 정보 — 수령 방법(픽업·배송)은 예약 줄·모바일 상세 창 위쪽 배지로 보여서 여기서는 배송일 때만 */}
@@ -704,29 +737,15 @@ export default function PreviewReservationDetail({
               )}
             </SectionCard>
 
-            {/* 주문 정보 — 채널·주문 경로·유입·접수 시각·예약번호 (제작·픽업에는 안 보는 기록용이라 접어 둔다) */}
+            {/* 주문 정보 — 채널·주문 경로·유입·접수 시각·예약번호 (기록용, 늘 펼쳐서 보여 준다) */}
             <SectionCard>
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); setShowOrderInfo((v) => !v); }}
-                className="w-full flex items-center justify-between text-sm text-gray-400"
-                aria-expanded={showOrderInfo}
-              >
-                <span>주문 정보</span>
-                <svg className={`w-4 h-4 transition-transform ${showOrderInfo ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
-                </svg>
-              </button>
-              {showOrderInfo && (
-                <div className="space-y-2 pt-1">
-                  {r.channel && <Row label="채널">{r.channel}</Row>}
-                  <Row label="주문 경로">{ORDER_PATH_LABEL[r.order_path as OrderPath] ?? "—"}</Row>
-                  {/* 유입 — 손님이 직접 한 주문만 (사장님 추가·링크결제는 유입이 없어 줄을 뺀다) */}
-                  {r.order_path !== "manual" && r.order_path !== "pay_link" && <Row label="유입">{trafficSourceLabel(r.traffic_source)}</Row>}
-                  {r.created_at && <Row label="접수">{formatDateTime(r.created_at)}</Row>}
-                  {r.naver_booking_id && <Row label="예약번호">{r.naver_booking_id} <span className="text-gray-400">(네이버)</span></Row>}
-                </div>
-              )}
+              <p className="text-sm font-medium text-gray-900">주문 정보</p>
+              {r.channel && <Row label="채널">{r.channel}</Row>}
+              <Row label="주문 경로">{ORDER_PATH_LABEL[r.order_path as OrderPath] ?? "—"}</Row>
+              {/* 유입 — 손님이 직접 한 주문만 (사장님 추가·링크결제는 유입이 없어 줄을 뺀다) */}
+              {r.order_path !== "manual" && r.order_path !== "pay_link" && <Row label="유입">{trafficSourceLabel(r.traffic_source)}</Row>}
+              {r.created_at && <Row label="접수">{formatDateTime(r.created_at)}</Row>}
+              {r.naver_booking_id && <Row label="예약번호">{r.naver_booking_id} <span className="text-gray-400">(네이버)</span></Row>}
             </SectionCard>
           </div>
         </div>

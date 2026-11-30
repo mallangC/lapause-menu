@@ -40,6 +40,8 @@ export interface Reservation {
   delivery_fee: number | null;
   admin_memo: string | null;
   cancel_reason: string | null;
+  /** 확정할 때 손님께 보낸 안내 사항 (확정 알림톡 #{안내사항}) */
+  confirm_notice?: string | null;
   desired_date: string;
   desired_time: string;
   requests: string | null;

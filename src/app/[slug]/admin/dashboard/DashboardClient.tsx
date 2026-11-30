@@ -372,6 +372,7 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
                 goTab("reservations");
                 setNaverOpenRequest({ reservation: r, nonce: Date.now() });
               }}
+              onOpenPlan={() => goTab("plan")}
             />
           )}
         </div>

@@ -708,7 +708,8 @@ export default function PreviewReservationsTab({ allReservations, setAllReservat
                   const time = formatTimeOnly(r.desired_time);
                   const isMultiItem = (r.items?.length ?? 0) > 1;
                   const groupBorder = !expanded && isLastOfDate && nextDate ? "border-b border-gray-300" : "border-b border-gray-100";
-                  const cancelCls = r.status === "취소" ? "line-through text-gray-400" : "";
+                  // 취소된 예약 — 줄 안의 글씨·배지를 모두 연한 회색으로 (칸마다 색을 따로 정해 둬서 안쪽까지 덮는다)
+                  const cancelCls = r.status === "취소" ? "line-through text-gray-400 [&_*]:!text-gray-400 [&_*]:!border-gray-300" : "";
 
                   return (
                     <React.Fragment key={r.id}>

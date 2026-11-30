@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { productTypeSummary, sendReservationReceived, sendReservationCancelled } from "@/lib/solapi";
 import { logReservationChange } from "@/lib/reservationLog";
+import { CONFIRM_NOTICE_ENABLED, cleanConfirmNotice } from "@/lib/confirmNotice";
 
 // 결제 시점에 따라 승인에 쓰인 시크릿 키가 다를 수 있어(위젯 전환 이전/이후), 위젯 키로 먼저 시도하고
 // 키 인증 오류(401)일 때만 구버전 API 개별 연동 키로 재시도한다.
@@ -46,7 +47,9 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const { status, previousStatus, cancelReason } = await request.json();
+  const { status, previousStatus, cancelReason, confirmNotice } = await request.json();
+  // 확정 때 손님께 보내는 안내 사항 (새 알림톡 템플릿 검수 전에는 받지 않는다)
+  const notice = CONFIRM_NOTICE_ENABLED && status === "준비중" ? cleanConfirmNotice(confirmNotice) : null;
 
   const supabase = await createClient();
 
@@ -138,6 +141,7 @@ export async function PATCH(
   // 상태 업데이트
   const update: Record<string, unknown> = { status };
   if (status === "취소" && cancelReason) update.cancel_reason = cancelReason;
+  if (notice) update.confirm_notice = notice;
 
   const { error } = await supabase.from("reservations").update(update).eq("id", id);
   if (error) {
@@ -238,6 +242,7 @@ export async function PATCH(
         unattendedNote: (reservation as { unattended_pickup?: boolean | null }).unattended_pickup ? (company?.unattendedNote?.trim() || company?.afterHoursNote) ?? null : null,
         // [주문 확인하기] 버튼 — 주문 확인 페이지 (주문 코드는 모든 예약에 있다)
         orderLink: `${companyRaw?.slug ?? ""}/order/${reservation.order_token}`,
+        notice,
       });
     } else if (status === "취소") {
       await sendReservationCancelled({

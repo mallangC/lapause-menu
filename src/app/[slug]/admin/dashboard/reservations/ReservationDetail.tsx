@@ -9,6 +9,7 @@ import CopyButton from "./CopyButton";
 import FinishedPhotos from "./FinishedPhotos";
 import { createClient } from "@/lib/supabase/client";
 import { Product } from "@/types";
+import { CONFIRM_NOTICE_ENABLED, CONFIRM_NOTICE_MAX } from "@/lib/confirmNotice";
 import { FLOWER_COLOR_MAP } from "@/lib/constants";
 
 // 서버(api/reservation/[id]/status)의 ALLOWED_TRANSITIONS와 동일 — 허용 안 되는 전이는 요청 자체를 보내지 않는다.
@@ -31,7 +32,7 @@ const STATUS_STYLE: Record<string, { dot: string; text: string; bg: string }> = 
 interface Props {
   r: Reservation;
   /** 상태 변경 — Promise를 돌려주면 끝날 때까지 버튼에 로딩을 보여준다 (false면 실패: 창을 닫지 않는다) */
-  onUpdateStatus: (id: string, status: string, cancelReason?: string) => Promise<boolean | void> | boolean | void;
+  onUpdateStatus: (id: string, status: string, cancelReason?: string, confirmNotice?: string) => Promise<boolean | void> | boolean | void;
   onOpenLightbox: (url: string) => void;
   onSaveDeliveryFee: (r: Reservation, fee: string) => void;
   onEdit: (r: Reservation) => void;
@@ -104,8 +105,6 @@ export default function ReservationDetail({
   mobileSummary = false,
 }: Props) {
   const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
-  // 주문 정보(채널·경로·유입 등) 펼침 — 늘 접힌 채 시작
-  const [showOrderInfo, setShowOrderInfo] = useState(false);
   const statusDropdownRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -188,10 +187,12 @@ export default function ReservationDetail({
   const [pendingStatus, setPendingStatus] = useState("");
   // 지금 바꾸는 중인 상태 (API 요청이 끝날 때까지 버튼에 로딩, 창은 닫지 않는다)
   const [updating, setUpdating] = useState<string | null>(null);
-  const runUpdate = async (status: string, reason?: string) => {
+  // 확정 때 손님께 보낼 안내 사항 (확정 알림톡 #{안내사항}) — 새 템플릿 검수 전에는 입력칸을 숨긴다
+  const [confirmNotice, setConfirmNotice] = useState("");
+  const runUpdate = async (status: string, reason?: string, notice?: string) => {
     setUpdating(status);
     try {
-      return (await onUpdateStatus(r.id, status, reason)) !== false;
+      return (await onUpdateStatus(r.id, status, reason, notice)) !== false;
     } finally {
       setUpdating(null);
     }
@@ -243,9 +244,10 @@ export default function ReservationDetail({
       setShowCancelModal(true);
       return;
     }
-    // 확정 — 끝날 때까지 창을 열어 두고 '네' 버튼에 로딩
-    await runUpdate(pendingStatus);
+    // 확정 — 끝날 때까지 창을 열어 두고 '네' 버튼에 로딩 (확정이면 안내 사항도 함께)
+    const ok = await runUpdate(pendingStatus, undefined, pendingStatus === "준비중" && CONFIRM_NOTICE_ENABLED ? confirmNotice.trim() || undefined : undefined);
     setShowConfirmModal(false);
+    if (ok) setConfirmNotice("");
   };
 
   const handleCancelConfirm = async () => {
@@ -460,10 +462,36 @@ export default function ReservationDetail({
                     : "예약이 확정됩니다. 변경하시겠습니까?"}
               </p>
             )}
+            {/* 확정 — 손님 요청을 보며 안내 사항을 적으면 확정 알림톡에 함께 간다 (비우면 그 줄이 빠진다) */}
+            {pendingStatus === "준비중" && CONFIRM_NOTICE_ENABLED && (
+              <div className="space-y-2">
+                {r.requests && (
+                  <div>
+                    <p className="text-xs text-gray-400 mb-1">손님 요청</p>
+                    <p className="text-sm text-gray-700 bg-gray-50 rounded-lg px-3 py-2 whitespace-pre-wrap break-keep">{r.requests}</p>
+                  </div>
+                )}
+                <div>
+                  <p className="text-xs text-gray-400 mb-1">손님께 전할 안내 사항 (선택)</p>
+                  <textarea
+                    value={confirmNotice}
+                    onChange={(e) => setConfirmNotice(e.target.value.slice(0, CONFIRM_NOTICE_MAX))}
+                    disabled={!!updating}
+                    rows={3}
+                    placeholder={"예) 파란색 꽃은 구하기 어려워 하늘색 계열로 준비할게요."}
+                    className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-gray-400 resize-none disabled:bg-gray-50"
+                  />
+                  <div className="flex justify-between gap-2 text-[11px] text-gray-400">
+                    <span className="break-keep">확정 알림톡에 함께 보내져요. 할인·이벤트 같은 광고 문구는 보낼 수 없어요.</span>
+                    <span className="shrink-0">{confirmNotice.length}/{CONFIRM_NOTICE_MAX}</span>
+                  </div>
+                </div>
+              </div>
+            )}
             <div className="flex gap-2">
               <button type="button" onClick={handleConfirmYes} disabled={!!updating} className="flex-1 inline-flex items-center justify-center gap-2 bg-gold-500 text-white py-2 rounded-xl text-sm font-medium hover:bg-gold-600 disabled:opacity-80 disabled:cursor-wait transition-colors">
                 {updating && <span className="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin" />}
-                {updating ? "확정하는 중..." : "네"}
+                {updating ? (pendingStatus === "준비중" ? "확정하는 중..." : "변경하는 중...") : "네"}
               </button>
               <button type="button" onClick={() => setShowConfirmModal(false)} disabled={!!updating} className="flex-1 border border-gray-200 text-gray-500 py-2 rounded-xl text-sm hover:border-gray-400 disabled:opacity-40 transition-colors">아니요</button>
             </div>
@@ -692,6 +720,12 @@ export default function ReservationDetail({
                   <Row label="요청 사항"><span className="whitespace-pre-wrap">{r.requests}</span></Row>
                 </div>
               )}
+              {/* 확정할 때 손님께 보낸 안내 사항 (확정 알림톡에 함께 갔다) */}
+              {r.confirm_notice && (
+                <div className="pt-2 border-t border-gray-50">
+                  <Row label="보낸 안내"><span className="whitespace-pre-wrap">{r.confirm_notice}</span></Row>
+                </div>
+              )}
             </SectionCard>
 
             {/* 배송 정보 — 수령 방법(픽업·배송)은 예약 줄·모바일 상세 맨 위 칸에 보여서 여기서는 배송일 때만 */}
@@ -876,29 +910,15 @@ export default function ReservationDetail({
               )}
             </SectionCard>
 
-            {/* 주문 정보 — 채널·주문 경로·유입·접수 시각·예약번호 (제작·픽업에는 안 보는 기록용이라 접어 둔다) */}
+            {/* 주문 정보 — 채널·주문 경로·유입·접수 시각·예약번호 (기록용, 늘 펼쳐서 보여 준다) */}
             <SectionCard>
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); setShowOrderInfo((v) => !v); }}
-                className="w-full flex items-center justify-between text-sm text-gray-400"
-                aria-expanded={showOrderInfo}
-              >
-                <span>주문 정보</span>
-                <svg className={`w-4 h-4 transition-transform ${showOrderInfo ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
-                </svg>
-              </button>
-              {showOrderInfo && (
-                <div className="space-y-2 pt-1">
-                  {r.channel && <Row label="채널">{r.channel}</Row>}
-                  <Row label="주문 경로">{ORDER_PATH_LABEL[r.order_path as OrderPath] ?? "—"}</Row>
-                  {/* 유입 — 손님이 직접 한 주문만 (사장님 추가·링크결제는 유입이 없어 줄을 뺀다) */}
-                  {r.order_path !== "manual" && r.order_path !== "pay_link" && <Row label="유입">{trafficSourceLabel(r.traffic_source)}</Row>}
-                  {r.created_at && <Row label="접수">{formatDateTime(r.created_at)}</Row>}
-                  {r.naver_booking_id && <Row label="예약번호">{r.naver_booking_id} <span className="text-gray-400">(네이버)</span></Row>}
-                </div>
-              )}
+              <p className="text-sm font-medium text-gray-900">주문 정보</p>
+              {r.channel && <Row label="채널">{r.channel}</Row>}
+              <Row label="주문 경로">{ORDER_PATH_LABEL[r.order_path as OrderPath] ?? "—"}</Row>
+              {/* 유입 — 손님이 직접 한 주문만 (사장님 추가·링크결제는 유입이 없어 줄을 뺀다) */}
+              {r.order_path !== "manual" && r.order_path !== "pay_link" && <Row label="유입">{trafficSourceLabel(r.traffic_source)}</Row>}
+              {r.created_at && <Row label="접수">{formatDateTime(r.created_at)}</Row>}
+              {r.naver_booking_id && <Row label="예약번호">{r.naver_booking_id} <span className="text-gray-400">(네이버)</span></Row>}
             </SectionCard>
           </div>
         </div>

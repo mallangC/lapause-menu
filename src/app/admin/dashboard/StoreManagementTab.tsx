@@ -85,6 +85,8 @@ export default function StoreManagementTab({ stores }: Props) {
   const [resetPlanError, setResetPlanError] = useState<string | null>(null);
   const [extendTarget, setExtendTarget] = useState<StoreRow | null>(null);
   const [extendMonths, setExtendMonths] = useState("1");
+  // 사장님 알림에 함께 나갈 한 줄 (선택, 100자)
+  const [extendNote, setExtendNote] = useState("");
   const [extending, setExtending] = useState(false);
   const [extendError, setExtendError] = useState<string | null>(null);
   const [promoTarget, setPromoTarget] = useState<StoreRow | null>(null);
@@ -249,7 +251,7 @@ export default function StoreManagementTab({ stores }: Props) {
       const res = await fetch("/api/operator/extend-plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ companyId: extendTarget.id, months }),
+        body: JSON.stringify({ companyId: extendTarget.id, months, note: extendNote }),
       });
       const data = await res.json();
 
@@ -260,6 +262,7 @@ export default function StoreManagementTab({ stores }: Props) {
           prev.map(s => s.id === extendTarget.id ? { ...s, planExpiresAt: data.planExpiresAt, trialEndsAt: data.trialEndsAt } : s)
         );
         setExtendTarget(null);
+        setExtendNote("");
       }
     } catch {
       setExtendError("네트워크 오류가 발생했습니다.");
@@ -668,6 +671,19 @@ export default function StoreManagementTab({ stores }: Props) {
                 <span className="text-sm text-gray-600">개월 ({validMonths ? months * 30 : "—"}일)</span>
               </div>
 
+              {/* 사장님 알림 종 'Flo.Aide 소식'에 함께 나가는 한 줄 */}
+              <div>
+                <input
+                  type="text"
+                  value={extendNote}
+                  maxLength={100}
+                  onChange={e => setExtendNote(e.target.value)}
+                  placeholder="사장님께 전할 한 줄 (선택) 예) 설문에 참여해 주셔서 감사해요"
+                  className="w-full text-sm border border-gray-200 rounded-xl px-3 py-2 outline-none focus:border-gray-400"
+                />
+                <p className="mt-1 text-[11px] text-gray-400">연장하면 사장님 알림에 바뀐 날짜와 이 문구가 함께 나가요.</p>
+              </div>
+
               <div className="text-xs text-gray-500 bg-gray-50 rounded-lg px-3 py-2 space-y-0.5">
                 <p>현재 {trial ? "체험 종료일" : "다음 결제일"}: {formatDate(currentStr) ?? "없음"}</p>
                 <p className="font-medium text-gray-700">연장 후: {validMonths ? formatDate(preview.toISOString()) : "—"}</p>
@@ -679,7 +695,7 @@ export default function StoreManagementTab({ stores }: Props) {
 
               <div className="flex gap-2 pt-1">
                 <button
-                  onClick={() => setExtendTarget(null)}
+                  onClick={() => { setExtendTarget(null); setExtendNote(""); }}
                   className="flex-1 text-sm px-4 py-2.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors"
                 >
                   취소

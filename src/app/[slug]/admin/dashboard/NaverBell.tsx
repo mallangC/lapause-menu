@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import NaverMailPanel from "./NaverMailPanel";
+import { createClient } from "@/lib/supabase/client";
 import type { Reservation } from "./reservations/types";
 import type { CompanySettings } from "./companySettings";
 
 // 위쪽 알림 종 (헤더 오른쪽) — 어느 탭에서든 보인다
 // · 확인하지 않은 네이버 예약 (메일로 자동으로 들어온 새 예약·취소)
 // · 읽지 못한 네이버 메일 (자동으로 처리하지 못한 메일)
+// · Flo.Aide 소식 (운영자가 이용 기간 연장 · 할인 적용 · Free 플랜 전환을 했을 때 — owner_notices)
 // 목록을 밀지 않고 눌러서 본다 — 휴대폰도 종에서 펼쳐지는 창
 
 export default function NaverBell({
@@ -18,6 +20,7 @@ export default function NaverBell({
   onCheck,
   onOpenReservation,
   inbox = true,
+  onOpenPlan,
 }: {
   companyId: string;
   settings: CompanySettings;
@@ -28,6 +31,8 @@ export default function NaverBell({
   onOpenReservation: (r: Reservation) => void;
   /** 읽지 못한 메일 목록 (서버에서 불러온다) — 미리보기는 끈다 */
   inbox?: boolean;
+  /** Flo.Aide 소식을 누르면 — 요금제 탭으로 */
+  onOpenPlan?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
@@ -35,7 +40,33 @@ export default function NaverBell({
   // 화면이 뜬 뒤에만 페이지 맨 위층에 붙인다 (서버에서 그린 화면과 어긋나지 않게)
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  const count = unchecked.length + inboxCount;
+  // Flo.Aide 소식 — 최근 10건, 안 읽은 것만 종 숫자에 더한다. 종을 열면 읽음으로 (이번에 연 창에서는 '새 소식' 표시를 남긴다)
+  type Notice = { id: string; kind: string; title: string; body: string | null; created_at: string; read_at: string | null };
+  const [notices, setNotices] = useState<Notice[]>([]);
+  const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (!inbox) return; // 미리보기는 서버를 부르지 않는다
+    createClient()
+      .from("owner_notices")
+      .select("id, kind, title, body, created_at, read_at")
+      .eq("company_id", companyId)
+      .order("created_at", { ascending: false })
+      .limit(10)
+      .then(({ data }) => { if (data) setNotices(data as Notice[]); });
+  }, [companyId, inbox]);
+  const unreadNotices = notices.filter((n) => !n.read_at);
+  const markNoticesRead = () => {
+    // 이번에 열 때 새로 온 소식이 없으면 '새 소식' 표시도 지운다
+    if (unreadNotices.length === 0) { setFreshIds(new Set()); return; }
+    const ids = unreadNotices.map((n) => n.id);
+    const now = new Date().toISOString();
+    setFreshIds(new Set(ids));
+    setNotices((prev) => prev.map((n) => (ids.includes(n.id) ? { ...n, read_at: now } : n)));
+    createClient().from("owner_notices").update({ read_at: now }).in("id", ids).then(({ error }) => {
+      if (error) console.error("[NaverBell] 소식 읽음 저장 실패:", error.message);
+    });
+  };
+  const count = unchecked.length + inboxCount + unreadNotices.length;
   // 창 위치 — 종 바로 아래, 화면 안에 들어오게
   const [pos, setPos] = useState<{ top: number; right: number; width: number; originX: number } | null>(null);
 
@@ -49,6 +80,7 @@ export default function NaverBell({
     const left = vw - right - width;
     setPos({ top: r.bottom + 2, right, width, originX: r.left + r.width / 2 - left });
     setOpen(true);
+    markNoticesRead();
   };
 
   // 창은 화면에 고정된 위치라 — 페이지가 스크롤되거나 화면 크기가 바뀌면 닫는다 (종과 떨어지지 않게)
@@ -92,6 +124,33 @@ export default function NaverBell({
             className="fixed z-[61] bg-white rounded-2xl shadow-xl border border-gray-100 max-h-[70vh] overflow-y-auto animate-[bell-pop_.16s_ease-out]"
           >
             <p className="px-4 pt-3 pb-2 text-sm font-semibold text-gray-900">알림</p>
+            {/* Flo.Aide 소식 — 이용 기간 연장 · 할인 · Free 플랜 (누르면 요금제 탭) */}
+            {notices.length > 0 && (
+              <div className="border-b border-gray-100">
+                <p className="px-4 pb-1 text-[11px] font-semibold text-gold-600">Flo.Aide 소식</p>
+                <ul>
+                  {notices.slice(0, 3).map((n) => (
+                    <li key={n.id}>
+                      <button
+                        type="button"
+                        onClick={() => { setOpen(false); onOpenPlan?.(); }}
+                        className={`w-full flex items-start gap-2.5 px-4 py-2.5 text-left hover:bg-gray-50 ${freshIds.has(n.id) ? "bg-gold-500/5" : ""}`}
+                      >
+                        <span className="text-base leading-5 shrink-0" aria-hidden>{n.kind === "promo" ? "🏷️" : "🎁"}</span>
+                        <span className="flex-1 min-w-0">
+                          <span className="flex items-center gap-1.5 text-sm font-medium text-gray-900">
+                            {n.title}
+                            {freshIds.has(n.id) && <span className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0" aria-label="새 소식" />}
+                          </span>
+                          {n.body && <span className="block mt-0.5 text-xs text-gray-500 whitespace-pre-line break-keep">{n.body}</span>}
+                          <span className="block mt-0.5 text-[11px] text-gray-400">{new Date(n.created_at).toLocaleDateString("ko-KR", { month: "long", day: "numeric" })}</span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <div className="flex items-center justify-between gap-3 px-4 pb-2 border-b border-gray-100">
               <p className="text-xs text-gray-500">
                 확인하지 않은 알림 <span className="font-semibold text-red-500">{unchecked.length}</span>건

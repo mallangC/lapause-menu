@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient as createServerAuthClient } from "@/lib/supabase/server";
 import { createClient } from "@supabase/supabase-js";
 import { purgeMenuCacheByCompanyId } from "@/lib/menuCache";
+import { addOwnerNotice, noticeDate } from "@/lib/ownerNotice";
 
 async function verifyOperator() {
   const supabase = await createServerAuthClient();
@@ -32,7 +33,9 @@ export async function POST(request: NextRequest) {
   const operatorId = await verifyOperator();
   if (!operatorId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { companyId, months } = await request.json();
+  const { companyId, months, note } = await request.json();
+  // 사장님 알림에 함께 나갈 한 줄 (예: 설문 참여 감사) — 선택
+  const noteText = typeof note === "string" ? note.trim().slice(0, 100) : "";
   if (!companyId) return NextResponse.json({ error: "companyId가 필요합니다." }, { status: 400 });
   if (!Number.isInteger(months) || months < 1 || months > MAX_MONTHS) {
     return NextResponse.json({ error: `연장 기간은 1~${MAX_MONTHS}개월 사이로 입력해주세요.` }, { status: 400 });
@@ -84,6 +87,18 @@ export async function POST(request: NextRequest) {
   });
   // 연장 자체는 이미 반영됐으므로 응답은 성공으로 두고 로그 실패만 남긴다
   if (logError) console.error("[extend-plan] billing_logs 기록 실패:", logError);
+
+  // 사장님 알림 종에 'Flo.Aide 소식'으로 알린다
+  const days = months * DAYS_PER_MONTH;
+  await addOwnerNotice(adminClient, {
+    companyId,
+    kind: "extend",
+    title: isTrial ? `무료 이용 기간이 ${days}일 늘었어요` : `이용 기간이 ${days}일 늘었어요`,
+    body: [
+      isTrial ? `${noticeDate(newDate)}까지 무료로 이용할 수 있어요.` : `다음 결제일이 ${noticeDate(newDate)}로 미뤄졌어요.`,
+      noteText,
+    ].filter(Boolean).join("\n"),
+  });
 
   // 구독 상태가 바뀌면 공개 메뉴판(영업 중/서비스 중지) 캐시도 비운다
   await purgeMenuCacheByCompanyId(companyId);
