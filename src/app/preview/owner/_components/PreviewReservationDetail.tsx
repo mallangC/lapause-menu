@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, createContext, useContext } from "react";
 import { ORDER_PATH_LABEL, trafficSourceLabel, type OrderPath } from "@/lib/trafficSource";
 import type { Reservation } from "@/app/[slug]/admin/dashboard/reservations/types";
 import { canDeleteReservation } from "@/app/[slug]/admin/dashboard/reservations/types";
 import { STATUS_OPTIONS } from "@/app/[slug]/admin/dashboard/reservations/constants";
-import { formatPhone } from "@/app/[slug]/admin/dashboard/reservations/utils";
+import { formatDateHeader, formatDateTime, formatPhone, formatTimeOnly } from "@/app/[slug]/admin/dashboard/reservations/utils";
 import CopyButton from "@/app/[slug]/admin/dashboard/reservations/CopyButton";
 import { FLOWER_COLOR_MAP } from "@/lib/constants";
 import { findMockProduct } from "../_mockReservations";
@@ -44,6 +44,8 @@ interface Props {
   messageCardPrice?: number;
   shoppingBagPrice?: number;
   preservativePrice?: number;
+  /** 모바일 상세 창 — 상품 사진 아래에 수령 방법·날짜·시간 (실제 ReservationDetail과 같음) */
+  mobileSummary?: boolean;
 }
 
 function addonCount(value?: string | null) {
@@ -53,7 +55,15 @@ function addonCount(value?: string | null) {
   return m ? Number(m[1]) : 0;
 }
 
+// 모바일 상세 창에서는 박스 대신 칸 사이를 두꺼운 회색 띠로 나눈다 (PC 펼친 줄은 회색 배경 위 박스 그대로)
+const FlatSectionContext = createContext(false);
+
 function SectionCard({ children }: { children: React.ReactNode }) {
+  const flat = useContext(FlatSectionContext);
+  if (flat) {
+    // 화면 끝까지 닿는 8px 회색 띠 + 내용 (상세 창 좌우 여백 px-4 만큼 바깥으로)
+    return <div className="bg-white -mx-4 px-4 py-3.5 space-y-2 border-t-8 border-gray-100">{children}</div>;
+  }
   return (
     <div className="bg-white border border-gray-100 rounded-xl px-4 py-3 space-y-2">
       {children}
@@ -81,8 +91,11 @@ export default function PreviewReservationDetail({
   messageCardPrice = 0,
   shoppingBagPrice = 0,
   preservativePrice = 0,
+  mobileSummary = false,
 }: Props) {
   const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
+  // 주문 정보(채널·경로·유입 등) 펼침 — 늘 접힌 채 시작
+  const [showOrderInfo, setShowOrderInfo] = useState(false);
   const statusDropdownRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -160,6 +173,10 @@ export default function PreviewReservationDetail({
       setShowConfirmModal(true);
     } else if (status === "준비중" && r.status === "미확인") {
       setPendingStatus("준비중");
+      setShowConfirmModal(true);
+    } else if (status === "픽업/배송완료") {
+      // 완료는 취소 말고 되돌릴 수 없어 한 번 더 묻는다 (모바일 큰 버튼을 실수로 누르는 것도 막는다)
+      setPendingStatus("픽업/배송완료");
       setShowConfirmModal(true);
     } else {
       onUpdateStatus(r.id, status);
@@ -349,7 +366,9 @@ export default function PreviewReservationDetail({
               <p className="text-sm text-gray-800">
                 {pendingStatus === "취소"
                   ? "주문이 취소됩니다. 변경하시겠습니까?"
-                  : "예약이 확정됩니다. 변경하시겠습니까?"}
+                  : pendingStatus === "픽업/배송완료"
+                    ? `${r.delivery_type === "배송" ? "배송 완료" : "픽업 완료"}로 바꿀까요?`
+                    : "예약이 확정됩니다. 변경하시겠습니까?"}
               </p>
             )}
             <div className="flex gap-2">
@@ -430,7 +449,24 @@ export default function PreviewReservationDetail({
           </div>
         )}
 
+        {/* 모바일 상세 — 상품 사진 바로 아래에 수령 방법 · 날짜 · 시간을 크게 (박스·구분선 없이) */}
+        {mobileSummary && (
+          <div className="pt-1 pb-1 text-base font-semibold text-gray-900 text-center">
+            {/* 픽업 · 12/3(수) · 오후 2:00 — 배송은 파란 글씨 */}
+            <span className={r.delivery_type === "배송" ? "text-blue-500" : ""}>{r.delivery_type}</span>
+            <span className="text-gray-300 mx-1.5">·</span>
+            {formatDateHeader(r.desired_date)}
+            {r.desired_time && (
+              <>
+                <span className="text-gray-300 mx-1.5">·</span>
+                {formatTimeOnly(r.desired_time)}
+              </>
+            )}
+          </div>
+        )}
+
         {/* 섹션 카드들 */}
+        <FlatSectionContext.Provider value={mobileSummary}>
         <div className="flex gap-3">
 
           {/* 상품 이미지 — 데스크톱 전용 좌측 컬럼 */}
@@ -466,9 +502,9 @@ export default function PreviewReservationDetail({
             </div>
           )}
 
-          <div className="flex-1 min-w-0 space-y-2">
+          <div className={`flex-1 min-w-0 ${mobileSummary ? "-mx-4 px-4 border-b-8 border-gray-100" : "space-y-2"}`}>
             {/* 코치마크 '예약 상세' 강조 범위 — 취소 사유부터 배송 정보까지 (결제 카드는 빼서 설명 창과 겹치지 않게) */}
-            <div className="space-y-2" data-coach="rv-detail">
+            <div className={mobileSummary ? "" : "space-y-2"} data-coach="rv-detail">
             {/* 취소 사유 — 취소된 예약은 가장 먼저 봐야 해서 맨 위 */}
             {r.status === "취소" && r.cancel_reason && (
               <SectionCard>
@@ -478,16 +514,14 @@ export default function PreviewReservationDetail({
 
             {/* 주문자 */}
             <SectionCard>
+              {/* 모바일 상세에서만 이름 (정보 표시만 — 손님 정보는 창 제목의 이름을 눌러 연다) */}
+              {mobileSummary && <Row label="이름">{r.orderer_name}</Row>}
               <Row label="연락처">
                 <span className="flex items-center gap-1">
                   {formatPhone(r.orderer_phone)}
                   <CopyButton text={r.orderer_phone} />
                 </span>
               </Row>
-              {r.channel && <Row label="채널">{r.channel}</Row>}
-              <Row label="주문 경로">{ORDER_PATH_LABEL[r.order_path as OrderPath] ?? "—"}</Row>
-              {/* 유입 — 손님이 직접 한 주문만 (사장님 추가·링크결제는 유입이 없어 줄을 뺀다) */}
-              {r.order_path !== "manual" && r.order_path !== "pay_link" && <Row label="유입">{trafficSourceLabel(r.traffic_source)}</Row>}
             </SectionCard>
 
             {/* 제작 정보 — 선물 용도(상품을 해석하는 기준) → 상품·옵션·카드 문구 → 요청 사항(꼭 지킬 지시) 순 */}
@@ -531,18 +565,6 @@ export default function PreviewReservationDetail({
                             </div>
                           )}
                         </div>
-                        {(() => {
-                          const addon = messageCardPrice * addonCount(item.message_card) + shoppingBagPrice * addonCount(item.shopping_bag) + preservativePrice * addonCount(item.preservative);
-                          const total = item.price + addon;
-                          return (
-                            <div className="pt-1.5 border-t border-gray-100 sm:border-t-0 sm:pt-0 text-right shrink-0">
-                              <span className="font-medium text-gray-800">{total.toLocaleString()}원</span>
-                              {addon > 0 && (
-                                <p className="text-[11px] text-gray-400">상품 {item.price.toLocaleString()}원 + 옵션 {addon.toLocaleString()}원</p>
-                              )}
-                            </div>
-                          );
-                        })()}
                       </div>
                     </div>
                   </div>
@@ -599,7 +621,7 @@ export default function PreviewReservationDetail({
             )}
             </div>
 
-            {/* 결제 — 상품 합계 + 배송비 = 결제 금액을 영수증처럼 쌓고, 결제 링크는 그 금액 바로 아래에서 만든다 */}
+            {/* 결제 — 상품별 금액·옵션 + 배송비 = 결제 금액을 영수증처럼 쌓고, 결제 링크는 그 금액 바로 아래에서 만든다 */}
             <SectionCard>
               <div className="flex items-center justify-between text-sm">
                 <span className="text-gray-400">결제</span>
@@ -607,10 +629,51 @@ export default function PreviewReservationDetail({
                   {r.paid ? "결제완료" : "미결제"}
                 </span>
               </div>
-              <div className="flex justify-between text-sm text-gray-600">
-                <span>상품 합계 <span className="text-xs text-gray-400">(옵션 포함)</span></span>
-                <span>{productsTotal.toLocaleString()}원</span>
-              </div>
+              {/* 결제 내역 — 상품마다(같은 상품 여러 개는 × 개수) 금액을 나누고, 그 아래에 옵션을 한 줄씩 */}
+              {(() => {
+                const optionLines = (item: (typeof r.items)[number]) =>
+                  ([
+                    ["메시지카드", messageCardPrice, addonCount(item.message_card)],
+                    ["쇼핑백", shoppingBagPrice, addonCount(item.shopping_bag)],
+                    ["생화 수명연장제", preservativePrice, addonCount(item.preservative)],
+                  ] as const).filter(([, price, n]) => price > 0 && n > 0);
+                const itemsSum = r.items.reduce(
+                  (sum, item) => sum + item.price * (item.quantity ?? 1) + optionLines(item).reduce((s, [, price, n]) => s + price * n, 0),
+                  0
+                );
+                // 주문 뒤 옵션 가격을 바꿨거나 금액을 직접 고친 경우 — 저장된 금액과 맞추는 줄 (총 금액은 늘 저장된 결제 금액)
+                const adjust = productsTotal - itemsSum;
+                return (
+                  <div className="space-y-1.5">
+                    {r.items.map((item, i) => {
+                      const qty = item.quantity ?? 1;
+                      return (
+                        <div key={i} className="space-y-1">
+                          <div className="flex justify-between gap-3 text-sm text-gray-700">
+                            <span className="min-w-0 break-keep">
+                              {item.name || item.type}
+                              {qty >= 2 && <span className="text-gray-400"> × {qty}</span>}
+                            </span>
+                            <span className="shrink-0">{(item.price * qty).toLocaleString()}원</span>
+                          </div>
+                          {optionLines(item).map(([label, price, n]) => (
+                            <div key={label} className="flex justify-between gap-3 text-xs text-gray-400 pl-3">
+                              <span>{label}{n >= 2 ? ` × ${n}` : ""}</span>
+                              <span className="shrink-0">+{(price * n).toLocaleString()}원</span>
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })}
+                    {adjust !== 0 && (
+                      <div className="flex justify-between gap-3 text-xs text-gray-400">
+                        <span>금액 조정</span>
+                        <span className="shrink-0">{adjust > 0 ? "+" : "−"}{Math.abs(adjust).toLocaleString()}원</span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
               {isDelivery && (
                 <div className="flex justify-between text-sm text-gray-600">
                   <span>배송비</span>
@@ -640,8 +703,34 @@ export default function PreviewReservationDetail({
                 </>
               )}
             </SectionCard>
+
+            {/* 주문 정보 — 채널·주문 경로·유입·접수 시각·예약번호 (제작·픽업에는 안 보는 기록용이라 접어 둔다) */}
+            <SectionCard>
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); setShowOrderInfo((v) => !v); }}
+                className="w-full flex items-center justify-between text-sm text-gray-400"
+                aria-expanded={showOrderInfo}
+              >
+                <span>주문 정보</span>
+                <svg className={`w-4 h-4 transition-transform ${showOrderInfo ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                </svg>
+              </button>
+              {showOrderInfo && (
+                <div className="space-y-2 pt-1">
+                  {r.channel && <Row label="채널">{r.channel}</Row>}
+                  <Row label="주문 경로">{ORDER_PATH_LABEL[r.order_path as OrderPath] ?? "—"}</Row>
+                  {/* 유입 — 손님이 직접 한 주문만 (사장님 추가·링크결제는 유입이 없어 줄을 뺀다) */}
+                  {r.order_path !== "manual" && r.order_path !== "pay_link" && <Row label="유입">{trafficSourceLabel(r.traffic_source)}</Row>}
+                  {r.created_at && <Row label="접수">{formatDateTime(r.created_at)}</Row>}
+                  {r.naver_booking_id && <Row label="예약번호">{r.naver_booking_id} <span className="text-gray-400">(네이버)</span></Row>}
+                </div>
+              )}
+            </SectionCard>
           </div>
         </div>
+        </FlatSectionContext.Provider>
 
         {/* 참고 이미지 */}
         {refImages.length > 0 && (
@@ -658,7 +747,54 @@ export default function PreviewReservationDetail({
           </div>
         )}
 
-        {/* 하단: 상태 변경(또는 미확인일 때 확정/취소 버튼) + 수정/삭제 */}
+        {/* 모바일 — 창 맨 아래 고정: 지금 할 다음 단계를 큰 버튼 하나로, 나머지(바로 완료·취소)는 작은 글씨 버튼 */}
+        {mobileSummary ? (() => {
+          const doneLabel = r.delivery_type === "배송" ? "배송 완료" : "픽업 완료";
+          const NEXT: Record<string, { status: string; label: string } | undefined> = {
+            미확인: { status: "준비중", label: "예약 확정" },
+            준비중: { status: "제작완료", label: "제작 완료" },
+            제작완료: { status: "픽업/배송완료", label: doneLabel },
+          };
+          const nextStep = NEXT[r.status];
+          const others: { status: string; label: string; danger?: boolean }[] = [
+            ...(r.status === "준비중" ? [{ status: "픽업/배송완료", label: `바로 ${doneLabel}` }] : []),
+            ...(r.status !== "취소" ? [{ status: "취소", label: "예약 취소", danger: true }] : []),
+          ];
+          return (
+            <div className="sticky bottom-0 z-10 -mx-4 -mb-4 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] bg-white border-t border-gray-100 space-y-2" data-coach={r.status === "미확인" ? "rv-confirm" : "rv-status"}>
+              {nextStep ? (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); handleStatusChange(nextStep.status); }}
+                  className="w-full h-12 inline-flex items-center justify-center gap-2 rounded-xl bg-gold-500 text-white text-base font-semibold active:bg-gold-600 disabled:opacity-80 disabled:cursor-wait transition-colors"
+                >
+                  {nextStep.label}
+                </button>
+              ) : (
+                <p className="h-12 flex items-center justify-center text-sm font-medium text-gray-400">
+                  {r.status === "취소" ? "취소된 예약이에요" : "✓ 완료된 예약이에요"}
+                </p>
+              )}
+              {others.length > 0 && (
+                <div className="flex items-center justify-center gap-1 text-sm">
+                  {others.map((o, i) => (
+                    <span key={o.status} className="inline-flex items-center gap-1">
+                      {i > 0 && <span className="text-gray-300">·</span>}
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); handleStatusChange(o.status); }}
+                        className={`px-2 py-1.5 rounded-lg disabled:opacity-50 ${o.danger ? "text-red-400 active:bg-red-50" : "text-gray-500 active:bg-gray-100"}`}
+                      >
+                        {o.label}
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })() : (
+        // PC 하단: 상태 변경(또는 미확인일 때 확정/취소 버튼) + 수정/삭제
         <div className="flex items-center gap-2 pt-1">
           {r.status === "미확인" ? (
             <div className="flex gap-2 flex-1" data-coach="rv-confirm">
@@ -736,6 +872,7 @@ export default function PreviewReservationDetail({
             )}
           </div>
         </div>
+        )}
 
       </div>
     </>

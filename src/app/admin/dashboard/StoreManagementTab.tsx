@@ -443,8 +443,7 @@ export default function StoreManagementTab({ stores }: Props) {
                 <th className="text-center px-5 py-3 font-medium whitespace-nowrap">마지막 결제</th>
                 <th className="text-center px-5 py-3 font-medium whitespace-nowrap">맞춤 주문</th>
                 <th className="text-center px-5 py-3 font-medium whitespace-nowrap">플랜</th>
-                <th className="text-center px-5 py-3 font-medium whitespace-nowrap">결제일</th>
-                <th className="text-center px-5 py-3 font-medium whitespace-nowrap">만료일</th>
+                <th className="text-center px-5 py-3 font-medium whitespace-nowrap">결제일 · 만료일</th>
                 <th className="text-center px-5 py-3 font-medium whitespace-nowrap">관리</th>
               </tr>
             </thead>
@@ -523,20 +522,25 @@ export default function StoreManagementTab({ stores }: Props) {
                         </div>
                       )}
                     </td>
+                    {/* 결제일 · 만료일 — 한 칸에 두 줄 */}
                     <td className="px-5 py-3.5 text-center text-gray-900 whitespace-nowrap">
-                      {getPaymentDate(store) ?? <span className="text-gray-300">—</span>}
-                    </td>
-                    <td className="px-5 py-3.5 text-center text-gray-900 whitespace-nowrap">
-                      {getExpiryDate(store) ? (
-                        <>
-                          {getExpiryDate(store)}
-                          {store.trialEndsAt && !store.planExpiresAt && (
-                            <span className="ml-1 text-xs text-gray-900">(체험)</span>
-                          )}
-                        </>
-                      ) : (
-                        <span className="text-gray-300">—</span>
-                      )}
+                      <div>
+                        <span className="text-[11px] text-gray-400 mr-1">결제</span>
+                        {getPaymentDate(store) ?? <span className="text-gray-300">—</span>}
+                      </div>
+                      <div className="mt-0.5">
+                        <span className="text-[11px] text-gray-400 mr-1">만료</span>
+                        {getExpiryDate(store) ? (
+                          <>
+                            {getExpiryDate(store)}
+                            {store.trialEndsAt && !store.planExpiresAt && (
+                              <span className="ml-1 text-xs text-gray-900">(체험)</span>
+                            )}
+                          </>
+                        ) : (
+                          <span className="text-gray-300">—</span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-5 py-3.5 text-center relative">
                       <button
@@ -622,7 +626,7 @@ export default function StoreManagementTab({ stores }: Props) {
                   </tr>
                 ) : (
                   <tr key={`empty-${i}`} className="h-[52px]">
-                    <td colSpan={11} />
+                    <td colSpan={10} />
                   </tr>
                 )
               )}

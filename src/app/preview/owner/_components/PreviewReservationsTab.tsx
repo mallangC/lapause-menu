@@ -404,27 +404,25 @@ export default function PreviewReservationsTab({ allReservations, setAllReservat
           <div className="flex-1" onClick={() => setMobileDetailId(null)} />
           <div className="bg-white rounded-t-2xl max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 shrink-0">
+              {/* 창 제목 — 상태 색 점 + 이름 (실제 화면과 같음) */}
               <div className="flex items-center gap-2">
                 <span className={`w-2.5 h-2.5 rounded-full ${STATUS_DOT[mobileDetailReservation.status] ?? "bg-gray-300"}`} />
-                {/* 예약자 이름 — 단골 손님이면 눌러서 손님 정보(주문 횟수·메모)를 연다 (PC 표의 이름 버튼과 같은 기능) */}
+                {/* 예약자 이름 — 손님 정보가 있으면 눌러서 손님 정보(주문 횟수·메모)를 연다 */}
                 {mobileDetailReservation.customer_profile_id ? (
                   <button
                     type="button"
-                    onClick={() => setProfileModal({ profileId: mobileDetailReservation.customer_profile_id!, name: mobileDetailReservation.orderer_name, phone: mobileDetailReservation.orderer_phone })}
-                    data-coach="rv-profile-name-m"
-                    // 버튼처럼 테두리를 둘러 누를 수 있다는 걸 보여준다
-                    className="px-2.5 py-0.5 rounded-lg border border-gray-300 text-sm font-semibold text-gray-900 active:bg-gray-100 transition-colors"
+                    onClick={() => setProfileModal({ profileId: mobileDetailReservation.customer_profile_id!, name: mobileDetailReservation.orderer_name, phone: mobileDetailReservation.orderer_phone })} data-coach="rv-profile-name-m"
+                    // 이름 + › — 누르면 손님 정보가 열린다는 표시
+                    className="inline-flex items-center gap-0.5 -mx-1 px-1 py-0.5 rounded-lg text-base font-semibold text-gray-900 active:bg-gray-100 transition-colors"
                   >
                     {mobileDetailReservation.orderer_name}
+                    {/* 이용 횟수 — 손님 정보 창과 같은 기준 (목업 예약에서 센다) */}
+                    <span className="ml-1 text-sm font-medium text-gray-400">{allReservations.filter((x) => x.customer_profile_id === mobileDetailReservation.customer_profile_id).length}회</span>
+                    <svg className="w-4 h-4 text-gray-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="m9 5 7 7-7 7" /></svg>
                   </button>
                 ) : (
-                  <span className="text-sm font-semibold text-gray-900">{mobileDetailReservation.orderer_name}</span>
+                  <span className="text-base font-semibold text-gray-900">{mobileDetailReservation.orderer_name}</span>
                 )}
-                <span className="text-xs text-gray-400">{formatDateHeader(mobileDetailReservation.desired_date)}</span>
-                {/* 수령 방법 배지 — 목록 카드와 같은 모양 (상세 본문에서는 뺐다) */}
-                <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${mobileDetailReservation.delivery_type === "배송" ? "border border-blue-400 text-blue-500" : "border border-gray-400 text-gray-500"}`}>
-                  {mobileDetailReservation.delivery_type}
-                </span>
               </div>
               <button onClick={() => setMobileDetailId(null)} className="text-gray-400 hover:text-gray-600 transition-colors p-1">
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -444,6 +442,7 @@ export default function PreviewReservationsTab({ allReservations, setAllReservat
                 messageCardPrice={messageCardPrice}
                 shoppingBagPrice={shoppingBagPrice}
                 preservativePrice={preservativePrice}
+                mobileSummary
               />
             </div>
           </div>

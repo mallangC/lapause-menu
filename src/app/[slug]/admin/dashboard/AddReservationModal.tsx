@@ -15,7 +15,7 @@ registerLocale("ko", ko);
 import { MOODS, PRODUCT_TYPES as DEFAULT_PRODUCT_TYPES } from "@/lib/constants";
 import { sortByOrder } from "@/lib/productTypes";
 import { useCategoryOrder } from "@/hooks/useCategoryOrder";
-import { resolveDayHours, type DateOverrides } from "@/lib/businessHours";
+import type { DateOverrides } from "@/lib/businessHours";
 
 function CustomSelect({ value, onChange, options, placeholder, error }: {
   value: string;
@@ -114,6 +114,7 @@ interface Props {
   preservativePrice?: number;
   customProductTypes?: string[];
   businessHours?: Record<string, DayHours>;
+  /** 예전에 날짜·시간 고르기를 막던 휴무일·특별 영업시간 — 지금은 쓰지 않는다 (직접 추가는 아무 날짜·시간이나) */
   closedDates?: string[];
   dateOverrides?: DateOverrides;
   initialData?: Reservation;
@@ -230,8 +231,6 @@ export default function AddReservationModal({
   preservativeEnabled = false, preservativePrice = 0,
   customProductTypes = [],
   businessHours = {},
-  closedDates = [],
-  dateOverrides = {},
   initialData, reservationId,
 }: Props) {
   // 사장님이 메뉴 설정에서 정한 순서대로
@@ -1027,28 +1026,12 @@ export default function AddReservationModal({
                 }`}
                 wrapperClassName="w-full"
                 calendarClassName="!font-sans !text-sm !border-gray-200 !rounded-xl !shadow-lg admin-modal-datepicker admin-modal-datepicker-wide"
-                filterDate={(date) => {
-                  const dayKey = String(date.getDay());
-                  const h = businessHours[dayKey];
-                  if (h?.closed) return false;
-                  const formatted = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-                  return !closedDates.includes(formatted);
-                }}
+                // 사장님이 직접 추가하는 예약은 휴무일·영업시간과 상관없이 아무 날짜·시간이나 고를 수 있다 (손님 주문 화면만 영업시간을 따른다)
                 popperPlacement="bottom-start"
                 dayClassName={(date) => {
                   const today = new Date();
                   today.setHours(0, 0, 0, 0);
                   return date < today ? "react-datepicker__day--past" : "";
-                }}
-                filterTime={(time) => {
-                  if (Object.keys(businessHours).length === 0) return true;
-                  const h = resolveDayHours(time, businessHours, dateOverrides);
-                  if (!h) return true;
-                  if (h.closed) return false;
-                  const [openH, openM] = h.open.split(":").map(Number);
-                  const [closeH, closeM] = h.close.split(":").map(Number);
-                  const t = time.getHours() * 60 + time.getMinutes();
-                  return t >= openH * 60 + openM && t <= closeH * 60 + closeM;
                 }}
                 renderCustomHeader={({ date, decreaseMonth, increaseMonth, prevMonthButtonDisabled, nextMonthButtonDisabled }) => (
                   <div className="flex items-center justify-between px-3 py-1">

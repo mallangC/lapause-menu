@@ -378,6 +378,23 @@ export default function ReservationsTab({ companyId, allReservations, setAllRese
     ? allReservations.find((r) => r.id === mobileDetailId) ?? null
     : null;
 
+  // 모바일 상세 제목의 이용 횟수 — 손님 정보 창의 '총 N회 방문'과 같은 기준 (그 손님의 예약 전체, 삭제 제외)
+  const mobileProfileId = mobileDetailReservation?.customer_profile_id ?? null;
+  const [visitCount, setVisitCount] = useState<{ profileId: string; count: number } | null>(null);
+  useEffect(() => {
+    if (!mobileProfileId) return;
+    let alive = true;
+    supabase
+      .from("reservations")
+      .select("id", { count: "exact", head: true })
+      .eq("customer_profile_id", mobileProfileId)
+      .is("deleted_at", null)
+      .then(({ count }) => { if (alive && count != null) setVisitCount({ profileId: mobileProfileId, count }); });
+    return () => { alive = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mobileProfileId]);
+  const mobileVisitCount = visitCount && visitCount.profileId === mobileProfileId ? visitCount.count : null;
+
   /** 알림에서 예약을 고르면 — 확인 처리, 그 예약이 보이게(그 달·필터 해제) 옮긴 뒤 상세를 연다 */
   const openFromNotice = (r: Reservation) => {
     setSearchIds(null);
@@ -536,26 +553,24 @@ export default function ReservationsTab({ companyId, allReservations, setAllRese
           <div className="flex-1" onClick={() => setMobileDetailId(null)} />
           <div className="bg-white rounded-t-2xl max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 shrink-0">
+              {/* 창 제목 — 상태 색 점 + 이름 (날짜·수령 방법은 본문 상품 사진 아래에 크게) */}
               <div className="flex items-center gap-2">
                 <span className={`w-2.5 h-2.5 rounded-full ${STATUS_DOT[mobileDetailReservation.status] ?? "bg-gray-300"}`} />
-                {/* 예약자 이름 — 손님 정보가 있으면 버튼으로 눌러 손님 정보(주문 횟수·메모)를 연다 (PC 표의 이름 버튼과 같은 기능) */}
+                {/* 예약자 이름 — 손님 정보가 있으면 눌러서 손님 정보(주문 횟수·메모)를 연다 */}
                 {mobileDetailReservation.customer_profile_id ? (
                   <button
                     type="button"
                     onClick={() => setProfileModal({ profileId: mobileDetailReservation.customer_profile_id!, name: mobileDetailReservation.orderer_name, phone: mobileDetailReservation.orderer_phone })}
-                    // 버튼처럼 테두리를 둘러 누를 수 있다는 걸 보여준다
-                    className="px-2.5 py-0.5 rounded-lg border border-gray-300 text-sm font-semibold text-gray-900 active:bg-gray-100 transition-colors"
+                    // 이름 + › — 누르면 손님 정보가 열린다는 표시
+                    className="inline-flex items-center gap-0.5 -mx-1 px-1 py-0.5 rounded-lg text-base font-semibold text-gray-900 active:bg-gray-100 transition-colors"
                   >
                     {mobileDetailReservation.orderer_name}
+                    {mobileVisitCount != null && <span className="ml-1 text-sm font-medium text-gray-400">{mobileVisitCount}회</span>}
+                    <svg className="w-4 h-4 text-gray-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="m9 5 7 7-7 7" /></svg>
                   </button>
                 ) : (
-                  <span className="text-sm font-semibold text-gray-900">{mobileDetailReservation.orderer_name}</span>
+                  <span className="text-base font-semibold text-gray-900">{mobileDetailReservation.orderer_name}</span>
                 )}
-                <span className="text-xs text-gray-400">{formatDateHeader(mobileDetailReservation.desired_date)}</span>
-                {/* 수령 방법 배지 — 목록 카드와 같은 모양 (상세 본문에는 수령 방법 줄이 없다) */}
-                <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${mobileDetailReservation.delivery_type === "배송" ? "border border-blue-400 text-blue-500" : "border border-gray-400 text-gray-500"}`}>
-                  {mobileDetailReservation.delivery_type}
-                </span>
               </div>
               <button onClick={() => setMobileDetailId(null)} className="text-gray-400 hover:text-gray-600 transition-colors p-1">
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -579,6 +594,7 @@ export default function ReservationsTab({ companyId, allReservations, setAllRese
                 preservativePrice={preservativePrice}
                 payLinkEnabled={settings.consult_apply_status === "approved"}
                 companyId={companyId}
+                mobileSummary
               />
             </div>
           </div>
