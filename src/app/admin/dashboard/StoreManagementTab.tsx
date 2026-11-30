@@ -31,7 +31,12 @@ interface StoreRow {
   reservationCount: number;
   totalRevenue: number;
   thisMonthRevenue: number;
+  /** Flo.Aide로 결제된 매출 (payment_id 있음) — 나머지는 사장님이 예약 추가로 직접 올린 금액 */
+  cardRevenue: number;
+  thisMonthCardRevenue: number;
   lastReservationAt: string | null;
+  /** 마지막으로 Flo.Aide 결제가 들어온 때 (직접 추가한 예약은 보지 않는다) */
+  lastPaidAt: string | null;
   consultEnabled: boolean;
   /** 활성(30일 안 예약) · 이탈위험(60일 넘게 예약 없음) · 미활성(예약 없음) · 휴면 */
   activity: "active" | "atRisk" | "inactive" | "dormant";
@@ -434,8 +439,8 @@ export default function StoreManagementTab({ stores }: Props) {
                 <th className="text-center px-5 py-3 font-medium whitespace-nowrap">slug · 가입일</th>
                 <th className="text-center px-5 py-3 font-medium whitespace-nowrap">담당자</th>
                 <th className="text-center px-5 py-3 font-medium whitespace-nowrap">예약 · 상품</th>
-                <th className="text-center px-5 py-3 font-medium whitespace-nowrap">매출 (누적 · 이번 달)</th>
-                <th className="text-center px-5 py-3 font-medium whitespace-nowrap">마지막 예약</th>
+                <th className="text-center px-5 py-3 font-medium whitespace-nowrap">Flo.Aide 결제 (이번 달 · 누적)</th>
+                <th className="text-center px-5 py-3 font-medium whitespace-nowrap">마지막 결제</th>
                 <th className="text-center px-5 py-3 font-medium whitespace-nowrap">맞춤 주문</th>
                 <th className="text-center px-5 py-3 font-medium whitespace-nowrap">플랜</th>
                 <th className="text-center px-5 py-3 font-medium whitespace-nowrap">결제일</th>
@@ -457,9 +462,14 @@ export default function StoreManagementTab({ stores }: Props) {
                       </div>
                     </td>
                     <td className="px-5 py-3.5 text-center text-xs whitespace-nowrap">
-                      <a href={`/${store.slug}`} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:text-blue-600 hover:underline">
-                        /{store.slug}
-                      </a>
+                      {/* 매장 정보를 아직 입력하지 않은 임시 주소(pending-)는 열 수 있는 페이지가 없어 '미설정'으로만 */}
+                      {store.slug.startsWith("pending-") ? (
+                        <span className="text-gray-300">미설정</span>
+                      ) : (
+                        <a href={`/${store.slug}`} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:text-blue-600 hover:underline">
+                          /{store.slug}
+                        </a>
+                      )}
                       <div className="text-gray-400 mt-0.5">{shortDate(store.createdAt)} 가입</div>
                     </td>
                     <td className="px-5 py-3.5 text-center text-gray-500 whitespace-nowrap">
@@ -473,26 +483,36 @@ export default function StoreManagementTab({ stores }: Props) {
                       <div className="text-xs text-gray-400 mt-0.5">상품 {store.productCount}</div>
                     </td>
                     <td className="px-5 py-3.5 text-center whitespace-nowrap">
-                      <div className="text-gray-900 font-medium">{store.totalRevenue > 0 ? man(store.totalRevenue) : <span className="text-gray-300">—</span>}</div>
-                      <div className="text-xs text-gray-400 mt-0.5">이번 달 {store.thisMonthRevenue > 0 ? man(store.thisMonthRevenue) : "—"}</div>
+                      {/* Flo.Aide로 결제된 금액만 — 위: 이번 달 / 아래: 누적 (사장님이 예약 추가로 직접 올린 금액은 보지 않는다) */}
+                      <div className="text-blue-600 font-medium">{store.thisMonthCardRevenue > 0 ? man(store.thisMonthCardRevenue) : <span className="text-gray-300">—</span>}</div>
+                      <div className="text-xs text-gray-400 mt-0.5">누적 {store.cardRevenue > 0 ? man(store.cardRevenue) : "—"}</div>
                     </td>
                     <td className="px-5 py-3.5 text-center text-gray-500 whitespace-nowrap">
-                      {store.lastReservationAt ? shortDate(store.lastReservationAt) : <span className="text-gray-300">없음</span>}
+                      {store.lastPaidAt ? shortDate(store.lastPaidAt) : <span className="text-gray-300">없음</span>}
                     </td>
                     <td className="px-5 py-3.5 text-center">
                       <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${store.consultEnabled ? "bg-blue-50 text-blue-600" : "bg-gray-100 text-gray-400"}`}>
                         {store.consultEnabled ? "ON" : "OFF"}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 text-center">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
+                    <td className="px-5 py-3.5 text-center whitespace-nowrap">
+                      <span className={`inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-medium ${
                         store.plan === "annual" ? "bg-gold-100 text-gold-600" :
                         store.plan === "monthly" ? "bg-blue-50 text-blue-600" :
                         store.plan === "free" ? "bg-green-50 text-green-600" :
                         store.plan === "trial" ? "bg-amber-50 text-amber-600" :
                         "bg-gray-100 text-gray-400"
                       }`}>
-                        {store.subscriptionPlan === "annual" ? "연간" : store.subscriptionPlan === "monthly" ? "월간" : store.plan === "free" ? "Free" : store.plan === "trial" ? "체험(카드 없음)" : "—"}
+                        {store.subscriptionPlan === "annual" ? "연간" : store.subscriptionPlan === "monthly" ? "월간" : store.plan === "free" ? "Free" : store.plan === "trial" ? (
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap" title="카드 없이 무료 체험 중">
+                            체험
+                            {/* 카드 없음 — 빗금 친 카드 아이콘 */}
+                            <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-label="카드 없음">
+                              <rect x="3" y="6" width="18" height="12" rx="2" />
+                              <path strokeLinecap="round" d="M3 10h18M4 4l16 16" />
+                            </svg>
+                          </span>
+                        ) : "—"}
                       </span>
                       {store.promo && (
                         <div

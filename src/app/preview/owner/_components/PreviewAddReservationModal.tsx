@@ -463,7 +463,7 @@ export default function PreviewAddReservationModal({
 
         <div className="space-y-2">
 
-        {/* 네이버 예약 자동 입력 */}
+        {/* AI 자동 입력 (미리보기는 네이버 예약 문구만 채운다) */}
         <div className="bg-white px-5 py-4" data-coach="add-paste">
           <div className="border-2 border-dashed border-gray-200 rounded-xl overflow-hidden">
             <div
@@ -475,7 +475,13 @@ export default function PreviewAddReservationModal({
               }}
               className="w-full flex items-center justify-between px-4 py-2.5 text-sm text-gray-500 hover:bg-gray-50 transition-colors cursor-pointer"
             >
-              <span className="font-medium text-gray-600">네이버 예약 자동 입력</span>
+              <span className="min-w-0 text-left">
+                <span className="flex items-center gap-1.5 font-medium text-gray-700">
+                  <span className="px-1.5 py-px rounded bg-gold-500 text-white text-[10px] font-bold leading-4">AI</span>
+                  자동 입력
+                </span>
+                <span className="block text-[11px] text-gray-400 mt-0.5 break-keep">받은 주문을 아무 형식이나 그대로 붙여넣으면 AI가 예약 칸을 채워요</span>
+              </span>
               <div className="flex items-center gap-2">
                 <button type="button" onClick={(e) => { e.stopPropagation(); setShowCopyInfo(true); }}
                   className="w-5 h-5 rounded-full border border-gray-300 text-gray-400 hover:text-gray-600 hover:border-gray-500 flex items-center justify-center text-xs font-medium transition-colors">
@@ -527,7 +533,7 @@ export default function PreviewAddReservationModal({
                     e.preventDefault();
                   }
                 }}
-                placeholder="네이버 예약 내용을 전체 복사해서 붙여넣으세요"
+                placeholder="카톡·톡톡·DM·문자로 받은 주문이나 네이버 예약 내용을 그대로 붙여넣으세요"
                 rows={5}
                 className="w-full mt-3 border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-gold-400 resize-none text-gray-700"
               />

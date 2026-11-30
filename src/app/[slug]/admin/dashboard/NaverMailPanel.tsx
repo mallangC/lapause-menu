@@ -131,7 +131,7 @@ export default function NaverMailPanel({
               <button type="button" onClick={() => setInboxOpen(false)} className="text-gray-400 hover:text-gray-600 text-sm">닫기</button>
             </div>
             <p className="text-xs text-gray-500 break-keep">
-              아래 메일은 자동으로 처리하지 못했어요. 내용을 보고 필요하면 [예약 추가]의 &lsquo;받은 주문 붙여넣기&rsquo;에 붙여 넣어 추가해 주세요. 처리했으면 [처리 완료]를 눌러 주세요.
+              아래 메일은 자동으로 처리하지 못했어요. 내용을 보고 필요하면 [예약 추가]의 &lsquo;AI 자동 입력&rsquo;에 붙여 넣어 추가해 주세요. 처리했으면 [처리 완료]를 눌러 주세요.
             </p>
             {inbox.length === 0 && <p className="text-sm text-gray-400 text-center py-6">확인할 메일이 없어요.</p>}
             {inbox.map((m) => (

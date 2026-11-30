@@ -277,6 +277,11 @@ export default function OperatorDashboardClient({ companies, reservations, produ
     const countMap: Record<string, number> = {};
     const revenueMap: Record<string, number> = {};
     const thisMonthRevenueMap: Record<string, number> = {};
+    // Flo.Aide로 결제된 것만 (payment_id 있음) — 사장님이 예약 추가로 직접 올린 금액은 빼고 본다
+    const cardRevenueMap: Record<string, number> = {};
+    const thisMonthCardRevenueMap: Record<string, number> = {};
+    // 마지막 결제 예약 (Flo.Aide로 결제된 것만, 취소 제외) — 표의 '마지막 결제'
+    const lastPaidMap: Record<string, string> = {};
     const lastMap: Record<string, string> = {};
     const productCountMap: Record<string, number> = {};
 
@@ -288,11 +293,20 @@ export default function OperatorDashboardClient({ companies, reservations, produ
         lastMap[r.company_id] = r.created_at;
       }
       countMap[r.company_id] = (countMap[r.company_id] ?? 0) + 1;
+      if (r.payment_id && (!lastPaidMap[r.company_id] || r.created_at > lastPaidMap[r.company_id])) {
+        lastPaidMap[r.company_id] = r.created_at;
+      }
     }
     for (const r of revenueReservations) {
       revenueMap[r.company_id] = (revenueMap[r.company_id] ?? 0) + (r.final_price || 0);
       if (r.desired_date?.slice(0, 7) === thisMonthKey) {
         thisMonthRevenueMap[r.company_id] = (thisMonthRevenueMap[r.company_id] ?? 0) + (r.final_price || 0);
+      }
+    }
+    for (const r of cardReservations) {
+      cardRevenueMap[r.company_id] = (cardRevenueMap[r.company_id] ?? 0) + (r.final_price || 0);
+      if (r.desired_date?.slice(0, 7) === thisMonthKey) {
+        thisMonthCardRevenueMap[r.company_id] = (thisMonthCardRevenueMap[r.company_id] ?? 0) + (r.final_price || 0);
       }
     }
     return companies.map(c => ({
@@ -301,7 +315,10 @@ export default function OperatorDashboardClient({ companies, reservations, produ
       reservationCount: countMap[c.id] ?? 0,
       totalRevenue: revenueMap[c.id] ?? 0,
       thisMonthRevenue: thisMonthRevenueMap[c.id] ?? 0,
+      cardRevenue: cardRevenueMap[c.id] ?? 0,
+      thisMonthCardRevenue: thisMonthCardRevenueMap[c.id] ?? 0,
       lastReservationAt: lastMap[c.id] ?? null,
+      lastPaidAt: lastPaidMap[c.id] ?? null,
       isActive: lastMap[c.id] ? new Date(lastMap[c.id]) >= thirtyDaysAgo : false,
       isAtRisk: !!lastMap[c.id] && new Date(lastMap[c.id]) < sixtyDaysAgo,
       isInactive: !lastMap[c.id],
@@ -394,7 +411,10 @@ export default function OperatorDashboardClient({ companies, reservations, produ
               reservationCount: c.reservationCount,
               totalRevenue: c.totalRevenue,
               thisMonthRevenue: c.thisMonthRevenue,
+              cardRevenue: c.cardRevenue,
+              thisMonthCardRevenue: c.thisMonthCardRevenue,
               lastReservationAt: c.lastReservationAt,
+              lastPaidAt: c.lastPaidAt,
               consultEnabled: !!c.settings?.consult_enabled,
               activity: (c.isAtRisk ? "atRisk" : c.isInactive ? "inactive" : c.isActive ? "active" : "dormant") as "atRisk" | "inactive" | "active" | "dormant",
               name: c.name,

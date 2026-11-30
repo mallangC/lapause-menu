@@ -115,7 +115,7 @@ export const PLAN_FEATURES = [
   { text: "맞춤 주문 & 예약 관리", highlight: false },
   { text: "링크결제 사용 가능", highlight: false },
   { text: "매출·예약 통계", highlight: false },
-  { text: "카카오 예약 알림 자동 발송", highlight: false },
+  { text: "카카오 알림톡 자동 발송", highlight: false },
   // Flo.Aide는 결제 수수료를 따로 받지 않는다 — 카드사에 나가는 기본 카드 수수료만 (부가세 안내는 Q&A에서)
   { text: `결제 수수료 0원 · 기본 카드 수수료 ${PLATFORM_FEE_PERCENT_LABEL}만`, highlight: true },
 ] as const;

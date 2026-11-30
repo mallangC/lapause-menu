@@ -680,7 +680,7 @@ export default function AddReservationModal({
 
         <div className="space-y-2">
 
-        {/* 받은 주문 붙여넣기 — 네이버 예약은 바로(무료) 채우고, 카톡·톡톡·DM 답변은 AI로 채운다 */}
+        {/* AI 자동 입력 (받은 주문 붙여넣기) — 네이버 예약은 바로(무료) 채우고, 카톡·톡톡·DM 답변은 AI로 채운다 */}
         <div className="bg-white px-5 py-4">
           <div className="border-2 border-dashed border-gray-200 rounded-xl overflow-hidden">
             <div
@@ -692,7 +692,13 @@ export default function AddReservationModal({
               }}
               className="w-full flex items-center justify-between px-4 py-2.5 text-sm text-gray-500 hover:bg-gray-50 transition-colors cursor-pointer"
             >
-              <span className="font-medium text-gray-600">받은 주문 붙여넣기</span>
+              <span className="min-w-0 text-left">
+                <span className="flex items-center gap-1.5 font-medium text-gray-700">
+                  <span className="px-1.5 py-px rounded bg-gold-500 text-white text-[10px] font-bold leading-4">AI</span>
+                  자동 입력
+                </span>
+                <span className="block text-[11px] text-gray-400 mt-0.5 break-keep">받은 주문을 붙여넣으면 AI가 예약 칸을 채워요</span>
+              </span>
               <div className="flex items-center gap-2">
                 <button type="button" onClick={(e) => { e.stopPropagation(); setShowCopyInfo(true); }}
                   className="w-5 h-5 rounded-full border border-gray-300 text-gray-400 hover:text-gray-600 hover:border-gray-500 flex items-center justify-center text-xs font-medium transition-colors">
@@ -728,7 +734,7 @@ export default function AddReservationModal({
                     if (full.trim().length >= AI_AUTO_MIN) fillWithAi(full);
                   }, 0);
                 }}
-                placeholder={"네이버 예약 내용이나, 카톡·톡톡·DM으로 받은 주문서 답변을 붙여넣으세요"}
+                placeholder={"카톡·톡톡·DM·문자로 받은 주문이나 네이버 예약 내용을 그대로 붙여넣으세요"}
                 rows={5}
                 className="w-full mt-3 border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-gold-400 resize-none text-gray-700"
               />
@@ -773,7 +779,7 @@ export default function AddReservationModal({
           <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40" onClick={() => setShowCopyInfo(false)}>
             <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm mx-4 flex flex-col max-h-[85vh]" onClick={(e) => e.stopPropagation()}>
               <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 shrink-0">
-                <h3 className="text-sm font-semibold text-gray-900">붙여넣기 안내</h3>
+                <h3 className="text-sm font-semibold text-gray-900">AI 자동 입력 안내</h3>
                 <button type="button" onClick={() => setShowCopyInfo(false)} className="text-gray-400 hover:text-gray-600 transition-colors">
                   <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
@@ -785,21 +791,10 @@ export default function AddReservationModal({
                 <div className="space-y-1.5 text-sm text-gray-600 leading-relaxed">
                   <p className="font-medium text-gray-800">카톡·톡톡·DM 주문서 답변</p>
                   <p>손님이 보낸 주문서 답변을 그대로 붙여넣으면 바로 채워져요. 고쳐 쓴 뒤에는 <span className="font-medium text-gold-600">자동으로 채우기</span>를 누르세요.</p>
-                  <ul className="list-disc list-inside text-xs text-gray-400 space-y-1 pl-1">
-                    <li>이름·연락처·상품·금액·수령 날짜와 시간·받는 분·옵션을 알맞은 칸에 채워요.</li>
-                    <li>&#39;이번 주 토요일&#39;, &#39;모레&#39; 같은 날짜도 오늘 기준으로 계산해요.</li>
-                    <li>칸에 맞지 않는 내용은 요청 사항에 모아요. 저장 전에 꼭 확인해 주세요.</li>
-                    <li>매장당 하루 100회까지 쓸 수 있어요.</li>
-                  </ul>
                 </div>
                 <div className="space-y-1.5 text-sm text-gray-600 leading-relaxed pt-3 border-t border-gray-100">
                   <p className="font-medium text-gray-800">네이버 예약</p>
                   <p>네이버 예약 관리 페이지에서 예약 상세 내용을 아래 이미지의 범위대로 전체 선택 후 복사하여 붙여넣으세요. 붙여넣는 즉시 채워져요.</p>
-                  <ul className="list-disc list-inside text-xs text-gray-400 space-y-1 pl-1">
-                    <li>&#39;예약자&#39;부터 &#39;결제/환불정보&#39;까지 드래그하여 복사</li>
-                    <li>이름, 전화번호, 가격, 이용 시간이 자동으로 입력됩니다.</li>
-                    <li>예약자 입력 정보는 모두 요청 사항에 자동으로 입력됩니다</li>
-                  </ul>
                 </div>
                 <img src="/copy-info.png" alt="복사 범위 안내" className="w-full rounded-xl border border-gray-100" />
               </div>
