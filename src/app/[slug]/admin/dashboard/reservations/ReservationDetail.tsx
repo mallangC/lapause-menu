@@ -392,6 +392,20 @@ export default function ReservationDetail({
                     </p>
                   )}
                 </div>
+                {/* 결제가 끝나면 누가 무엇을 받는지 — 링크를 만들 때가 아니라 손님이 결제를 마친 뒤 (pay-link/confirm) */}
+                <div className="bg-gray-50 rounded-xl px-3.5 py-3 space-y-1">
+                  <p className="text-xs font-medium text-gray-700">손님이 결제하면 알림톡이 자동으로 가요</p>
+                  <p className="text-xs flex gap-2">
+                    <span className="w-10 shrink-0 font-medium text-gray-700">· 손님</span>
+                    {r.orderer_phone
+                      ? <span className="text-gray-500">예약 확정 안내</span>
+                      : <span className="text-orange-500">연락처가 없어 보내지 않아요</span>}
+                  </p>
+                  <p className="text-xs flex gap-2">
+                    <span className="w-10 shrink-0 font-medium text-gray-700">· 사장님</span>
+                    <span className="text-gray-500">결제 완료 알림</span>
+                  </p>
+                </div>
                 <div className="flex gap-2">
                   <button
                     type="button"
