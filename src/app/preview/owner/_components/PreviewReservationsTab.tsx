@@ -289,8 +289,11 @@ export default function PreviewReservationsTab({ allReservations, setAllReservat
   const monthPrefix = `${viewYear}-${String(viewMonth).padStart(2, "0")}`;
   const searchActive = searchIds !== null;
   const searchIdSet = new Set(searchIds ?? []);
+  // 미확인·준비중 필터 — 달과 관계없이 오늘 이후 전체 (실제 예약 탭·대시보드 예약 현황과 같은 기준)
+  const upcomingMode = statusFilter === "미확인" || statusFilter === "준비중";
   const filtered = allReservations.filter((r) => {
     if (searchActive) return searchIdSet.has(r.id) && (!statusFilter || r.status === statusFilter);
+    if (upcomingMode) return r.status === statusFilter && r.desired_date >= today;
     if (!r.desired_date.startsWith(monthPrefix)) return false;
     if (isCurrentMonth && !showPast && r.desired_date < today) return false;
     if (statusFilter && r.status !== statusFilter) return false;
@@ -499,7 +502,13 @@ export default function PreviewReservationsTab({ allReservations, setAllReservat
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-1 h-9">
             {/* 월 이동 — 검색 결과를 보는 중이거나, 모바일에서 검색창을 펼쳤을 땐 숨김 */}
-            {!searchActive && (
+            {/* 미확인·준비중 필터 — 달 대신 '오늘 이후 전체' */}
+            {!searchActive && upcomingMode && (
+              <span className={`text-sm font-medium text-gray-700 whitespace-nowrap ${searchOpen ? "hidden md:inline" : ""}`}>
+                오늘 이후 전체 <span className="text-gray-400 font-normal">{filtered.length}건</span>
+              </span>
+            )}
+            {!searchActive && !upcomingMode && (
               <div data-coach="rv-month" className={`items-center gap-1 min-w-0 ${searchOpen ? "hidden md:flex" : "flex"}`}>
                 <button
                   type="button"

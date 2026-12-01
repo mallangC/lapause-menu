@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { describeDiscount, describePromoTerms, isBillingCycle, quoteCharge, type PromoCode } from "@/lib/billingPrice";
+import RefreshButton from "./RefreshButton";
 
 interface PromoOption extends PromoCode {
   description: string | null;
@@ -413,8 +414,9 @@ export default function StoreManagementTab({ stores }: Props) {
 
   return (
     <div className="space-y-4">
-      {/* 검색 */}
-      <div className="bg-white border border-gray-200 rounded-2xl px-4 py-3 flex items-center gap-3">
+      {/* 검색 · 새로고침 */}
+      <div className="flex items-stretch gap-2">
+      <div className="flex-1 min-w-0 bg-white border border-gray-200 rounded-2xl px-4 py-3 flex items-center gap-3">
         <svg className="w-4 h-4 text-gray-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1 0 6.5 6.5a7.5 7.5 0 0 0 10.15 10.15z" />
         </svg>
@@ -430,6 +432,8 @@ export default function StoreManagementTab({ stores }: Props) {
             ✕
           </button>
         )}
+      </div>
+      <RefreshButton className="!h-auto rounded-2xl" />
       </div>
 
       {/* 테이블 */}

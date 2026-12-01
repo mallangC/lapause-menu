@@ -5,7 +5,17 @@ import StoreWelcomeClient from "@/app/[slug]/StoreWelcomeClient";
 import type { StoreFooterProps } from "@/components/main/StoreFooter";
 import type { RecProduct } from "@/app/[slug]/StoreWelcomeClient";
 import type { SizeConfig } from "@/lib/sizeTiers";
-import { PREVIEW_COLOR_MIN_PRICE } from "../../_mockStore";
+import {
+  PREVIEW_BUSINESS_HOURS,
+  PREVIEW_CLOSED_DATES,
+  PREVIEW_COLOR_MIN_PRICE,
+  PREVIEW_DATE_OVERRIDES,
+  PREVIEW_DELIVERY_FEES,
+  PREVIEW_MIN_LEAD_TIMES,
+  PREVIEW_STORE_ADDRESS,
+} from "../../_mockStore";
+import { DEFAULT_COLOR_LEAD_DAYS } from "@/lib/todayColors";
+import { STORE_FAQ_ENABLED } from "@/lib/storeFaq";
 
 // 손님 화면 미리보기 — 매장 첫 화면(대화형 상담). 실제 화면 컴포넌트를 목업 매장 값으로 그린다.
 // · 주소가 /preview/customer 라서 메뉴판·맞춤주문 이동도 미리보기 안으로 이어진다
@@ -53,6 +63,25 @@ export default function PreviewStoreWelcome({ logoNode, themeVars, photos, sizeC
         productTypes={productTypes}
         products={products}
         footer={{ ...footer, onLinkClick: showLinkNotice }}
+        // '궁금한 게 있어요' — 예시 매장 설정으로 답한다 (문의 버튼은 미리보기라 예시 전화만)
+        // 숨겨 둔 기능 — STORE_FAQ_ENABLED 가 false 면 미리보기에서도 보이지 않는다
+        faq={!STORE_FAQ_ENABLED ? undefined : {
+          colorPickEnabled: true,
+          colorMinPrice: PREVIEW_COLOR_MIN_PRICE,
+          colorLeadDays: DEFAULT_COLOR_LEAD_DAYS,
+          todayColors: ["핑크색", "흰색", "노란색", "보라색"],
+          businessHours: PREVIEW_BUSINESS_HOURS,
+          closedDates: PREVIEW_CLOSED_DATES,
+          dateOverrides: PREVIEW_DATE_OVERRIDES,
+          minLeadTimes: PREVIEW_MIN_LEAD_TIMES,
+          deliveryEnabled: true,
+          deliveryFees: PREVIEW_DELIVERY_FEES,
+          address: PREVIEW_STORE_ADDRESS,
+          locationUrl: null,
+          parking: "잠시 주차 가능",
+          phone: "02-123-4567",
+          kakaoChannelUrl: null,
+        }}
         // 아래 이동 바(< 처음 · 손님 홈)에 가리지 않게 모바일 대화 끝을 조금 더 위에
         mobileBottomGap={100}
       />

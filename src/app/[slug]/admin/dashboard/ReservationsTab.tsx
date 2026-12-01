@@ -269,6 +269,54 @@ export default function ReservationsTab({ companyId, allReservations, setAllRese
     setPage(1);
   };
 
+  // ── 미확인·준비중 필터 — 달과 관계없이 오늘 이후 전체 (대시보드 예약 현황 숫자와 같은 기준) ──
+  // 월 단위로 불러온 목록에는 다음 달 이후 예약이 없어서, 검색처럼 따로 불러와 목록에 합친다
+  const upcomingMode = !!statusFilter && (statusFilter === "미확인" || statusFilter === "준비중");
+  const [upcomingIds, setUpcomingIds] = useState<string[] | null>(null);
+  const upcomingRequestId = useRef(0);
+  const localToday = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const loadUpcoming = async (status: string) => {
+    const requestId = ++upcomingRequestId.current;
+    const { data, error } = await supabase
+      .from("reservations")
+      .select("*")
+      .eq("company_id", companyId)
+      .is("deleted_at", null)
+      .eq("status", status)
+      .gte("desired_date", localToday())
+      .order("desired_date", { ascending: true })
+      .limit(500);
+    if (requestId !== upcomingRequestId.current) return;
+    if (error) console.error("[ReservationsTab] 오늘 이후 예약 불러오기 실패:", error.message);
+    const rows = (data as Reservation[] | null) ?? [];
+    setAllReservations((prev) => {
+      const byId = new Map(prev.map((r) => [r.id, r]));
+      for (const r of rows) byId.set(r.id, r);
+      return [...byId.values()];
+    });
+    setUpcomingIds(rows.map((r) => r.id));
+  };
+  useEffect(() => {
+    if (!upcomingMode || !statusFilter) {
+      upcomingRequestId.current++;
+      setUpcomingIds(null);
+      return;
+    }
+    loadUpcoming(statusFilter);
+    setPage(1);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [upcomingMode, statusFilter]);
+  // 새로고침·저장으로 목록이 월 단위로 다시 불러와지면 다른 달 예약이 빠지므로 다시 채운다
+  useEffect(() => {
+    if (!upcomingMode || !statusFilter || !upcomingIds) return;
+    const present = new Set(allReservations.map((r) => r.id));
+    if (upcomingIds.some((id) => !present.has(id))) loadUpcoming(statusFilter);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allReservations]);
+
   useEffect(() => {
     onMonthChange(viewYear, viewMonth);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -444,8 +492,11 @@ export default function ReservationsTab({ companyId, allReservations, setAllRese
   const monthPrefix = `${viewYear}-${String(viewMonth).padStart(2, "0")}`;
   const searchActive = searchIds !== null;
   const searchIdSet = new Set(searchIds ?? []);
+  const todayLocal = localToday();
   const filtered = allReservations.filter((r) => {
     if (searchActive) return searchIdSet.has(r.id) && (!statusFilter || r.status === statusFilter);
+    // 미확인·준비중 필터 — 달과 관계없이 오늘 이후 (다른 달 예약은 loadUpcoming이 목록에 합쳐 둔다)
+    if (upcomingMode) return r.status === statusFilter && r.desired_date >= todayLocal;
     if (!r.desired_date.startsWith(monthPrefix)) return false;
     if (isCurrentMonth && !showPast && r.desired_date < today) return false;
     if (statusFilter && r.status !== statusFilter) return false;
@@ -468,6 +519,7 @@ export default function ReservationsTab({ companyId, allReservations, setAllRese
   });
 
   const total = filtered.length;
+  const filteredCountLabel = `${total}건`;
   const totalPages = Math.ceil(total / PAGE_SIZE);
   const paginated = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
@@ -673,7 +725,13 @@ export default function ReservationsTab({ companyId, allReservations, setAllRese
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-1 h-9">
             {/* 월 이동 — 검색 결과를 보는 중이거나, 모바일에서 검색창을 펼쳤을 땐 숨김 */}
-            {!searchActive && (
+            {/* 미확인·준비중 필터 — 달 대신 '오늘 이후 전체' */}
+            {!searchActive && upcomingMode && (
+              <span className={`text-sm font-medium text-gray-700 whitespace-nowrap ${searchOpen ? "hidden md:inline" : ""}`}>
+                오늘 이후 전체 <span className="text-gray-400 font-normal">{filteredCountLabel}</span>
+              </span>
+            )}
+            {!searchActive && !upcomingMode && (
               <div className={`items-center gap-1 min-w-0 ${searchOpen ? "hidden md:flex" : "flex"}`}>
                 <button
                   type="button"

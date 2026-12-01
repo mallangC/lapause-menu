@@ -14,6 +14,7 @@ import { STORAGE_BUCKET } from "@/lib/constants";
 import { removeStorageFiles } from "@/lib/storageCleanup";
 import { resizeToWebp, THUMB_MAX_PX, thumbPath } from "@/lib/imageThumb";
 import { useStoreProductTypeInfo } from "./useStoreProductTypes";
+import { InfoIcon } from "@/components/InfoTip";
 
 interface Props {
   companyId: string;
@@ -314,69 +315,90 @@ export default function ReservationSettingsTab({ companyId, settings, onSettings
             </div>
           </div>
 
-          {/* 통신판매업 미신고 30개 초과 경고 팝업 */}
-          {showMailOrderWarning && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40" onClick={() => setShowMailOrderWarning(false)}>
-              <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 space-y-4" onClick={(e) => e.stopPropagation()}>
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center shrink-0">
-                    <svg className="w-5 h-5 text-red-500" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
-                    </svg>
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-gray-900">통신판매업 신고가 필요합니다</p>
-                    <p className="text-xs text-gray-400 mt-0.5">신고번호 없이 50개를 판매해 판매 기능이 정지됐어요.</p>
-                  </div>
-                </div>
-                <p className="text-xs text-gray-500 leading-relaxed">
-                  <button type="button" onClick={() => { setShowMailOrderWarning(false); onGoToOrderSettings?.(); }} className="font-medium text-gold-600 underline hover:text-gold-700">판매 신청 탭</button>에서 통신판매업 신고번호를 등록하면 다시 활성화할 수 있습니다.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setShowMailOrderWarning(false)}
-                  className="w-full bg-gold-500 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-gold-600 transition-colors"
-                >
-                  확인
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* 계좌 정보 미입력 경고 팝업 */}
-          {showBankWarning && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40" onClick={() => setShowBankWarning(false)}>
-              <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 space-y-4" onClick={(e) => e.stopPropagation()}>
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-amber-50 flex items-center justify-center shrink-0">
-                    <svg className="w-5 h-5 text-amber-500" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
-                    </svg>
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-gray-900">계좌 정보를 먼저 입력해주세요</p>
-                    <p className="text-xs text-gray-400 mt-0.5">맞춤 주문을 활성화하려면 계좌 정보가 필요해요.</p>
-                  </div>
-                </div>
-                <div className="space-y-2 text-xs text-gray-500 leading-relaxed">
-                  <p>
-                    맞춤 주문 기능을 활성화하려면<br />
-                    <button type="button" onClick={() => { setShowBankWarning(false); onGoToOrderSettings?.(); }} className="font-medium text-gold-600 underline hover:text-gold-700">판매 신청 탭</button>에서<br />
-                    매장 주소, 은행, 계좌번호, 예금주를 모두 입력해주세요.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowBankWarning(false)}
-                  className="w-full bg-gold-500 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-gold-600 transition-colors"
-                >
-                  확인
-                </button>
-              </div>
-            </div>
-          )}
-
         </div>
+        {/* 아래 경고 팝업들은 간격(space-y) 묶음 밖에 둔다 — 안에 두면 열릴 때 위 칸 아래에 간격이 생긴다 */}
+        {/* 통신판매업 미신고 30개 초과 경고 팝업 */}
+        {showMailOrderWarning && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40" onClick={() => setShowMailOrderWarning(false)}>
+            <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 space-y-4" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center shrink-0">
+                  <svg className="w-5 h-5 text-red-500" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+                  </svg>
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">통신판매업 신고가 필요합니다</p>
+                  <p className="text-xs text-gray-400 mt-0.5">신고번호 없이 50개를 판매해 판매 기능이 정지됐어요.</p>
+                </div>
+              </div>
+              <p className="text-xs text-gray-500 leading-relaxed">
+                <button type="button" onClick={() => { setShowMailOrderWarning(false); onGoToOrderSettings?.(); }} className="font-medium text-gold-600 underline hover:text-gold-700">판매 신청 탭</button>에서 통신판매업 신고번호를 등록하면 다시 활성화할 수 있습니다.
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowMailOrderWarning(false)}
+                className="w-full bg-gold-500 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-gold-600 transition-colors"
+              >
+                확인
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* 계좌 정보 미입력 경고 팝업 */}
+        {showBankWarning && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40" onClick={() => setShowBankWarning(false)}>
+            <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 space-y-4" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-amber-50 flex items-center justify-center shrink-0">
+                  <svg className="w-5 h-5 text-amber-500" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+                  </svg>
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">계좌 정보를 먼저 입력해주세요</p>
+                  <p className="text-xs text-gray-400 mt-0.5">맞춤 주문을 활성화하려면 계좌 정보가 필요해요.</p>
+                </div>
+              </div>
+              <div className="space-y-2 text-xs text-gray-500 leading-relaxed">
+                <p>
+                  맞춤 주문 기능을 활성화하려면<br />
+                  <button type="button" onClick={() => { setShowBankWarning(false); onGoToOrderSettings?.(); }} className="font-medium text-gold-600 underline hover:text-gold-700">판매 신청 탭</button>에서<br />
+                  매장 주소, 은행, 계좌번호, 예금주를 모두 입력해주세요.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowBankWarning(false)}
+                className="w-full bg-gold-500 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-gold-600 transition-colors"
+              >
+                확인
+              </button>
+            </div>
+          </div>
+        )}
+        {/* 배송비 참고 이미지 모달 — 간격(space-y) 묶음 밖에 둔다 (안에 두면 열릴 때 위 칸 아래에 간격이 생긴다) */}
+        {showDeliveryFeeTip && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" onClick={() => setShowDeliveryFeeTip(false)}>
+            <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm md:max-w-lg flex flex-col max-h-[85vh]" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 shrink-0">
+                <h3 className="text-sm font-semibold text-gray-900">배송비 설정 참고</h3>
+                <button type="button" onClick={() => setShowDeliveryFeeTip(false)} className="text-gray-400 hover:text-gray-600 transition-colors">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+              <div className="p-5 overflow-y-auto">
+                <p className="text-xs text-gray-500 mb-3 leading-relaxed">
+                  고객이 배송 주소를 입력하면 매장 주소와의 거리가 자동으로 측정되고, 그 거리 구간에 맞춰 여기서 설정한 배송비가 최종 금액에 자동으로 추가됩니다.
+                </p>
+                <img src="/delivery-fee-tip.png" alt="배송비 설정 참고 이미지" className="w-full rounded-xl border border-gray-100" />
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 모바일은 목록 박스가 없어 마지막 줄 아래 카드 여백을 없앤다 (마지막 줄 자체 여백으로 끝) */}
@@ -489,9 +511,7 @@ export default function ReservationSettingsTab({ companyId, settings, onSettings
             <div className="flex items-center gap-1.5">
               <p className="text-sm font-medium text-gray-800">예약 확인 안내 문구</p>
               <button type="button" onClick={() => setShowNoticeInfo(true)}>
-                <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-gray-400 hover:text-gray-600 transition-colors" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" />
-                </svg>
+                <InfoIcon />
               </button>
             </div>
             <p className="text-xs text-gray-400 -mt-1">손님이 결제하기 직전 화면 맨 위에 보여요.</p>
@@ -506,27 +526,6 @@ export default function ReservationSettingsTab({ companyId, settings, onSettings
             <p className="text-xs text-gray-400 text-right">{consultNotice.length}/500</p>
           </div>
 
-          {/* 배송비 참고 이미지 모달 */}
-          {showDeliveryFeeTip && (
-            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" onClick={() => setShowDeliveryFeeTip(false)}>
-              <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm md:max-w-lg flex flex-col max-h-[85vh]" onClick={(e) => e.stopPropagation()}>
-                <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 shrink-0">
-                  <h3 className="text-sm font-semibold text-gray-900">배송비 설정 참고</h3>
-                  <button type="button" onClick={() => setShowDeliveryFeeTip(false)} className="text-gray-400 hover:text-gray-600 transition-colors">
-                    <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-                    </svg>
-                  </button>
-                </div>
-                <div className="p-5 overflow-y-auto">
-                  <p className="text-xs text-gray-500 mb-3 leading-relaxed">
-                    고객이 배송 주소를 입력하면 매장 주소와의 거리가 자동으로 측정되고, 그 거리 구간에 맞춰 여기서 설정한 배송비가 최종 금액에 자동으로 추가됩니다.
-                  </p>
-                  <img src="/delivery-fee-tip.png" alt="배송비 설정 참고 이미지" className="w-full rounded-xl border border-gray-100" />
-                </div>
-              </div>
-            </div>
-          )}
         </div>
       </div>
 
@@ -568,9 +567,7 @@ export default function ReservationSettingsTab({ companyId, settings, onSettings
               <div className="flex items-center gap-1.5">
                 <h3 className="text-sm font-medium text-gray-700">배송비 설정</h3>
                 <button type="button" onClick={() => setShowDeliveryFeeTip(true)}>
-                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-gray-400 hover:text-gray-600 transition-colors" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" />
-                  </svg>
+                  <InfoIcon />
                 </button>
               </div>
               <p className="text-xs text-gray-400 mt-0.5">비워 둔 구간은 손님에게 보이지 않아요.</p>

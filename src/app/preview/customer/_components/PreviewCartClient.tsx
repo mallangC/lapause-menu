@@ -9,6 +9,8 @@ import { useRouter } from "next/navigation";
 import type { CartItem } from "@/hooks/useCart";
 import PreviewStoreHeader from "./PreviewStoreHeader";
 import PreviewFlowerNotice from "./PreviewFlowerNotice";
+import { PREVIEW_COLOR_MIN_PRICE } from "../../_mockStore";
+import { DEFAULT_COLOR_LEAD_DAYS } from "@/lib/todayColors";
 
 interface CartClientProps {
   slug: string;
@@ -339,7 +341,15 @@ export default function PreviewCartClient({
         </div>
       </div>
 
-      {noticeOpen && <PreviewFlowerNotice onConfirm={goCheckout} onClose={() => setNoticeOpen(false)} />}
+      {noticeOpen && (
+        <PreviewFlowerNotice
+          onConfirm={goCheckout}
+          onClose={() => setNoticeOpen(false)}
+          orderGuide
+          // 색감 조건 — 예시 매장 값 (실제 장바구니와 같은 안내)
+          colorRule={{ minPrice: PREVIEW_COLOR_MIN_PRICE, leadDays: DEFAULT_COLOR_LEAD_DAYS }}
+        />
+      )}
     </div>
   );
 }

@@ -11,7 +11,7 @@ import { useRouter } from "next/navigation";
 import { Product } from "@/types";
 import { useDetailImageFollow } from "@/hooks/useDetailImageFollow";
 import { FLOWER_COLOR_MAP, BADGE_COLORS, PRODUCT_TYPES, SEASONS } from "@/lib/constants";
-import FlowerNoticeModal from "@/components/FlowerNoticeModal";
+import FlowerNoticeModal, { type ColorRule } from "@/components/FlowerNoticeModal";
 import StoreHeader from "@/components/main/StoreHeader";
 import { sortByOrder } from "@/lib/productTypes";
 import { useCart, startDirectOrder } from "@/hooks/useCart";
@@ -36,6 +36,8 @@ interface ProductDetailClientProps {
   instantMenu?: string | null;
   /** 시즌 예약 마감 시각 { 시즌 이름: 값 } — 메뉴 서랍 표시 */
   seasonDeadlines?: Record<string, string>;
+  /** 생화 안내 팝업의 꽃·색상 지정 조건 (색을 고르지 않는 매장·상품은 null) */
+  colorRule?: ColorRule | null;
 }
 
 export default function ProductDetailClient({
@@ -54,6 +56,7 @@ export default function ProductDetailClient({
   seasonOrder,
   instantMenu = null,
   seasonDeadlines = {},
+  colorRule = null,
 }: ProductDetailClientProps) {
   const router = useRouter();
   // PC 2단 — 사진은 상단 고정, 오른쪽이 올라와 버튼이 사진 아래 끝과 한 줄이 될 때까지 스크롤할 수 있게 (모자라면 맨 아래 여백)
@@ -491,6 +494,8 @@ export default function ProductDetailClient({
             }
           }}
           onClose={() => setNoticeOpen(false)}
+          orderGuide
+          colorRule={colorRule}
         />
       )}
 

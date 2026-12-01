@@ -11,7 +11,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import StoreHeader from "@/components/main/StoreHeader";
 import { useCart } from "@/hooks/useCart";
-import FlowerNoticeModal from "@/components/FlowerNoticeModal";
+import FlowerNoticeModal, { type ColorRule } from "@/components/FlowerNoticeModal";
 
 interface CartClientProps {
   slug: string;
@@ -25,6 +25,10 @@ interface CartClientProps {
   preservativePrice: number;
   messageCardEnabled: boolean;
   messageCardPrice: number;
+  /** 생화 안내 팝업의 색감 조건 (색을 고르지 않는 매장은 null) */
+  colorRule?: ColorRule | null;
+  /** 색을 고르지 않는 상품 id (시즌·바로 구매) */
+  noColorProductIds?: string[];
 }
 
 export default function CartClient({
@@ -39,6 +43,8 @@ export default function CartClient({
   preservativePrice,
   messageCardEnabled,
   messageCardPrice,
+  colorRule = null,
+  noColorProductIds = [],
 }: CartClientProps) {
   const router = useRouter();
   // ?direct=1 — 상품 상세에서 수량 2개 이상으로 바로 예약하는 화면. 장바구니와 같은 화면·로직을 쓰지만 저장소가 따로라 담아둔 장바구니는 그대로다
@@ -341,7 +347,15 @@ export default function CartClient({
         </div>
       </div>
 
-      {noticeOpen && <FlowerNoticeModal onConfirm={goCheckout} onClose={() => setNoticeOpen(false)} />}
+      {noticeOpen && (
+        <FlowerNoticeModal
+          onConfirm={goCheckout}
+          onClose={() => setNoticeOpen(false)}
+          orderGuide
+          // 고른 상품 중 색을 고를 수 있는 상품이 있을 때만 색감 조건 카드
+          colorRule={checkedItems.some((i) => !noColorProductIds.includes(i.productId)) ? colorRule : null}
+        />
+      )}
     </div>
   );
 }

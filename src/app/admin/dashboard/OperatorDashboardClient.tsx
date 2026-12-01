@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, PieChart, Pie, Cell, Legend } from "recharts";
 import SettlementsTab from "./SettlementsTab";
@@ -82,6 +82,17 @@ const PIE_COLORS = ["#c9a96e", "#60a5fa", "#34d399", "#a87c4a"];
 
 export default function OperatorDashboardClient({ companies, reservations, products, billingLogs, reservationLogs, me }: Props) {
   const [activeTab, setActiveTab] = useState<"overview" | "stores" | "billing" | "promoCodes" | "settlements" | "verification" | "reservationLogs" | "consultAnalytics" | "myinfo">("overview");
+  // 모바일 탭 줄 — 고른 탭(알림 종에서 검증 관리로 넘어온 경우 등)이 화면 밖이면 보이게 민다
+  const tabRowRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = tabRowRef.current;
+    const btn = row?.querySelector<HTMLElement>(`[data-tab="${activeTab}"]`);
+    if (!row || !btn) return;
+    const left = btn.offsetLeft - row.offsetLeft;
+    if (left < row.scrollLeft || left + btn.offsetWidth > row.scrollLeft + row.clientWidth) {
+      row.scrollTo({ left: left - 16, behavior: "smooth" });
+    }
+  }, [activeTab]);
 
   // 알림 — 판매 신청(검토 중). 처리(승인·반려)하면 빠진다
   // 처음·1분마다·화면으로 돌아올 때 새로 받고, 검증 관리 탭에서 처리하면 바로 맞춘다
@@ -343,10 +354,11 @@ export default function OperatorDashboardClient({ companies, reservations, produ
   return (
     <div className="min-h-screen bg-gray-50">
       <header className="bg-white border-b border-gray-200 sticky top-0 z-10">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
-          <div>
-            <Image src="/logo-light.png" alt="Flo.Aide" width={80} height={28} className="object-contain" />
-            <span className="ml-2 text-xs text-gray-400">운영자 대시보드</span>
+        <div className="max-w-6xl mx-auto px-4 md:px-6 py-3 md:py-4 flex items-center justify-between">
+          {/* 로고 옆에 '운영자 대시보드' — 좁은 화면에서도 한 줄 */}
+          <div className="flex items-center gap-2 min-w-0">
+            <Image src="/logo-light.png" alt="Flo.Aide" width={80} height={28} className="object-contain shrink-0" />
+            <span className="text-xs text-gray-400 whitespace-nowrap">운영자 대시보드</span>
           </div>
           {/* 알림 · 내 정보 (로그아웃은 내 정보 안에) */}
           <div className="flex items-center gap-1.5">
@@ -366,41 +378,46 @@ export default function OperatorDashboardClient({ companies, reservations, produ
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-6 py-8 space-y-8">
-        {/* 탭 네비게이션 */}
-        <div className="flex border-b border-gray-200">
-          {([
-            { key: "overview", label: "현황" },
-            { key: "stores", label: "매장 관리" },
-            { key: "billing", label: "결제 이력" },
-            { key: "promoCodes", label: "할인 코드" },
-            { key: "settlements", label: "정산 관리" },
-            { key: "verification", label: "검증 관리" },
-            { key: "reservationLogs", label: "예약 로그" },
-            { key: "consultAnalytics", label: "맞춤주문 분석" },
-          ] as const).map(tab => (
-            <button
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key)}
-              className={`px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px ${
-                activeTab === tab.key
-                  ? "border-gray-900 text-gray-900"
-                  : "border-transparent text-gray-400 hover:text-gray-600"
-              }`}
+      {/* 탭 — 모바일은 헤더 아래에 붙어 좌우로 밀어서 고른다 (사장님 대시보드와 같게), PC는 본문 위 한 줄 */}
+      <nav className="bg-white md:bg-transparent border-b border-gray-200 md:border-b-0 sticky top-[57px] md:static z-[9]">
+        <div className="max-w-6xl mx-auto md:px-6 md:pt-8">
+          <div ref={tabRowRef} className="flex overflow-x-auto no-scrollbar px-2 md:px-0 md:border-b md:border-gray-200">
+            {([
+              { key: "overview", label: "현황" },
+              { key: "stores", label: "매장 관리" },
+              { key: "billing", label: "결제 이력" },
+              { key: "promoCodes", label: "할인 코드" },
+              { key: "settlements", label: "정산 관리" },
+              { key: "verification", label: "검증 관리" },
+              { key: "reservationLogs", label: "예약 로그" },
+              { key: "consultAnalytics", label: "맞춤주문 분석" },
+            ] as const).map(tab => (
+              <button
+                key={tab.key}
+                data-tab={tab.key}
+                onClick={() => setActiveTab(tab.key)}
+                className={`shrink-0 whitespace-nowrap px-3.5 md:px-4 py-3 md:py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px ${
+                  activeTab === tab.key
+                    ? "border-gray-900 text-gray-900"
+                    : "border-transparent text-gray-400 hover:text-gray-600"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+            <a
+              href="/announcements"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="shrink-0 whitespace-nowrap px-3.5 md:px-4 py-3 md:py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px border-transparent text-gray-400 hover:text-gray-600 flex items-center gap-1"
             >
-              {tab.label}
-            </button>
-          ))}
-          <a
-            href="/announcements"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px border-transparent text-gray-400 hover:text-gray-600 flex items-center gap-1"
-          >
-            공지사항 <span className="text-xs">↗</span>
-          </a>
+              공지사항 <span className="text-xs">↗</span>
+            </a>
+          </div>
         </div>
+      </nav>
 
+      <main className="max-w-6xl mx-auto px-4 md:px-6 py-5 md:py-8 space-y-5 md:space-y-8">
         {activeTab === "stores" && (
           <StoreManagementTab
             // 매장 관리 + 매장별 현황(숫자)을 한 표에서 — 현황 탭의 매장별 표는 여기로 옮겼다
@@ -471,9 +488,9 @@ export default function OperatorDashboardClient({ companies, reservations, produ
         {activeTab === "overview" && (<>
 
         {/* 요약 통계 */}
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4">
           {companyStatCards.map(({ label, value, sub, danger }) => (
-            <div key={label} className={`bg-white border rounded-2xl p-5 ${danger ? "border-red-200" : "border-gray-200"}`}>
+            <div key={label} className={`bg-white border rounded-2xl p-4 md:p-5 ${danger ? "border-red-200" : "border-gray-200"}`}>
               <p className="text-xs text-gray-400 mb-1">{label}</p>
               <p className={`text-2xl font-semibold ${danger ? "text-red-500" : "text-gray-900"}`}>{value}</p>
               <p className="text-xs text-gray-400 mt-1">{sub}</p>
@@ -482,7 +499,7 @@ export default function OperatorDashboardClient({ companies, reservations, produ
         </div>
 
         {/* 거래액 통계 */}
-        <div className="bg-white border border-gray-200 rounded-2xl p-6">
+        <div className="bg-white border border-gray-200 rounded-2xl p-4 md:p-6">
           <h2 className="text-sm font-medium text-gray-900 mb-4">거래액 현황</h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
             <div>
@@ -507,7 +524,7 @@ export default function OperatorDashboardClient({ companies, reservations, produ
             </div>
           </div>
           <div className="border-t border-gray-100 pt-4">
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center justify-between gap-2 mb-3">
               <p className="text-xs text-gray-400">{periodStats.label} 거래액</p>
               <div className="flex bg-gray-100 rounded-lg p-1">
                 {([
@@ -549,7 +566,7 @@ export default function OperatorDashboardClient({ companies, reservations, produ
         </div>
 
         {/* 결제 경로별 비율 */}
-        <div className="bg-white border border-gray-200 rounded-2xl p-6">
+        <div className="bg-white border border-gray-200 rounded-2xl p-4 md:p-6">
           <h2 className="text-sm font-medium text-gray-900 mb-1">결제 경로별 비율</h2>
           <p className="text-xs text-gray-400 mb-4">사이트 결제(카드) 건 기준 — 관리자가 직접 추가한 예약은 제외</p>
           {orderTypeData.length === 0 ? (
@@ -585,7 +602,7 @@ export default function OperatorDashboardClient({ companies, reservations, produ
         </div>
 
         {/* 손님 문의 줄이기 활용도 — 기능별로 몇 % 매장이 켰는지 */}
-        <div className="bg-white border border-gray-200 rounded-2xl p-6">
+        <div className="bg-white border border-gray-200 rounded-2xl p-4 md:p-6">
           <h2 className="text-sm font-medium text-gray-900 mb-1">손님 문의 줄이기 활용도</h2>
           <p className="text-xs text-gray-400 mb-4">구독 중인 매장 {inquiryAdoption.total}곳 기준 (데모 제외) · 사장님 대시보드 체크리스트와 같은 기준</p>
           {inquiryAdoption.total === 0 ? (
@@ -619,7 +636,7 @@ export default function OperatorDashboardClient({ companies, reservations, produ
         </div>
 
         {/* 월별 거래액 추이 */}
-        <div className="bg-white border border-gray-200 rounded-2xl p-6">
+        <div className="bg-white border border-gray-200 rounded-2xl p-4 md:p-6">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-sm font-medium text-gray-900">월별 거래액 추이</h2>
             <div className="flex bg-gray-100 rounded-lg p-1">

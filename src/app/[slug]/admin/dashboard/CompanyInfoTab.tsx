@@ -9,6 +9,7 @@ import SaveBar from "@/components/admin/SaveBar";
 import { useDirty } from "@/components/admin/useDirty";
 import { notifyMenuChanged } from "@/lib/menuCacheClient";
 import type { Plan } from "@/lib/subscriptionAccess";
+import { InfoIcon } from "@/components/InfoTip";
 
 interface Props {
   companyId: string;
@@ -142,6 +143,9 @@ export default function CompanyInfoTab({ companyId, initialName, initialLogo, sl
             </button>
           </div>
           <div className="p-5 overflow-y-auto">
+            <p className="text-xs text-gray-500 mb-3 leading-relaxed break-keep">
+              입력한 바로가기 버튼은 손님이 보는 <span className="font-medium text-gray-700">상담(첫 화면)</span>, <span className="font-medium text-gray-700">메뉴판</span>, 주문 확인 화면 맨 아래에 나와요. 주소를 입력하지 않은 버튼은 보이지 않아요.
+            </p>
             <img src="/shortcut-buttons-tip.png" alt="바로가기 버튼 표시 위치 예시" className="w-full rounded-xl border border-gray-100" />
           </div>
         </div>
@@ -221,9 +225,7 @@ export default function CompanyInfoTab({ companyId, initialName, initialLogo, sl
               <div className="flex items-center gap-1.5">
                 <h3 className="text-sm font-medium text-gray-700">바로가기 버튼</h3>
                 <button type="button" onClick={() => setShowLinksInfo(true)} aria-label="바로가기 버튼 표시 위치 보기">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-gray-400 hover:text-gray-600 transition-colors" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" />
-                  </svg>
+                  <InfoIcon />
                 </button>
               </div>
               <p className="text-xs text-gray-400 mt-0.5">URL을 입력한 항목만 메뉴판 홈에 버튼으로 보여요.</p>

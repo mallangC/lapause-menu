@@ -9,6 +9,7 @@ import { normalizeSizeConfig } from "@/lib/sizeTiers";
 import { storeProductTypes } from "@/lib/productTypes";
 import { DEFAULT_COLOR_LEAD_DAYS, isTodayColorsEnabled, todayColorsFor } from "@/lib/todayColors";
 import { readAfterHours, readUnattended } from "@/lib/afterHours";
+import { STORE_FAQ_ENABLED } from "@/lib/storeFaq";
 import type { Metadata } from "next";
 
 interface Props {
@@ -136,6 +137,25 @@ export default async function StoreWelcomePage({ params, searchParams }: Props) 
       // 대화 주문 — 받는 정보·결제·완료까지 대화 안에서 (주문 마지막 페이지와 같은 매장 설정)
       returningFromPayment={returningFromPayment}
       storePhone={raw.phone ?? null}
+      // '궁금한 게 있어요' — 매장 설정으로 바로 답한다 (답할 데이터가 없는 질문은 화면에서 뺀다)
+      // 숨겨 둔 기능 — STORE_FAQ_ENABLED 가 false 면 넘기지 않아 버튼이 보이지 않는다
+      faq={!STORE_FAQ_ENABLED ? undefined : {
+        colorPickEnabled: isTodayColorsEnabled(s as { today_colors_enabled?: boolean | null }),
+        colorMinPrice: (s.color_min_price as number | undefined) ?? 0,
+        colorLeadDays: (s.color_lead_days as number | undefined) ?? DEFAULT_COLOR_LEAD_DAYS,
+        todayColors: todayColorsFor(s as { today_colors?: string[]; today_colors_date?: string }),
+        businessHours: (s.business_hours as Record<string, { closed: boolean; open: string; close: string }>) ?? {},
+        closedDates: (s.closed_dates as string[]) ?? [],
+        dateOverrides: (s.date_overrides as Record<string, { open: string; close: string }>) ?? {},
+        minLeadTimes: (s.min_lead_times as Record<string, number>) ?? {},
+        deliveryEnabled: (s.delivery_enabled as boolean) ?? false,
+        deliveryFees: (s.delivery_fees as Record<string, number | null>) ?? {},
+        address: (s.address as string | null) ?? null,
+        locationUrl: (s.location_url as string | null) ?? null,
+        parking: (s.parking as string | null) ?? null,
+        phone: raw.phone ? formatPhone(raw.phone) : null,
+        kakaoChannelUrl: (s.kakao_channel_url as string | null) ?? null,
+      }}
       checkout={
         s.consult_enabled
           ? {

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { setOAuthIntent } from "@/lib/oauthIntent";
 import type { UserIdentity } from "@supabase/supabase-js";
+import InfoTip from "@/components/InfoTip";
 
 const SOCIAL_PROVIDERS = [
   { id: "google", label: "Google" },
@@ -33,7 +34,6 @@ export default function MyInfoTab({ loginPath, email, isOAuth, profileName, prof
   const [notify, setNotify] = useState({ newOrder: alimtalk?.newOrder ?? true, unconfirmed: alimtalk?.unconfirmed ?? true });
   const [notifySaving, setNotifySaving] = useState<string | null>(null);
   const [notifyError, setNotifyError] = useState<string | null>(null);
-  const [notifyInfoOpen, setNotifyInfoOpen] = useState(false);
   const toggleNotify = async (key: "newOrder" | "unconfirmed") => {
     if (!alimtalk || notifySaving) return;
     const next = !notify[key];
@@ -339,19 +339,9 @@ export default function MyInfoTab({ loginPath, email, isOAuth, profileName, prof
           <div className="max-w-md">
             <h3 className="text-sm font-medium text-gray-900 flex items-center gap-1.5">
               알림 받기
-              <button
-                type="button"
-                onClick={() => setNotifyInfoOpen((v) => !v)}
-                aria-expanded={notifyInfoOpen}
-                aria-label="알림 받기 설명"
-                className={`w-4 h-4 rounded-full border text-[10px] font-semibold leading-none flex items-center justify-center transition-colors ${notifyInfoOpen ? "border-gold-500 bg-gold-500 text-white" : "border-gray-300 text-gray-400 hover:border-gray-400 hover:text-gray-600"}`}
-              >
-                i
-              </button>
+              {/* 설명은 대시보드 '예약 현황'과 같은 (i) 말풍선 */}
+              <InfoTip label="알림 받기 설명">가입할 때 적은 내 휴대폰 번호로 카카오 알림톡을 보내요. 손님 알림톡은 설정과 관계없이 발송돼요.</InfoTip>
             </h3>
-            {notifyInfoOpen && (
-              <p className="mt-1.5 text-xs text-gray-500 bg-gray-50 rounded-lg px-3 py-2 break-keep">가입할 때 적은 내 휴대폰 번호로 카카오 알림톡을 보내요. 손님 알림톡은 설정과 관계없이 발송돼요.</p>
-            )}
             <div className="mt-3 divide-y divide-gray-100">
               {([
                 { key: "newOrder", title: "예약 접수 알림", desc: "" },

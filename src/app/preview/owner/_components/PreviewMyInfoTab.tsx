@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import InfoTip from "@/components/InfoTip";
 
 const SOCIAL_PROVIDERS = [
   { id: "google", label: "Google" },
@@ -31,7 +32,6 @@ export default function PreviewMyInfoTab({ onNotice }: Props) {
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(true);
   // 알림톡 받기 (실제와 같게 — 화면 안에서만)
   const [notify, setNotify] = useState({ newOrder: true, unconfirmed: true });
-  const [notifyInfoOpen, setNotifyInfoOpen] = useState(false);
   const twoFactorLoading = false;
   const twoFactorError: string | null = null;
   // 미리보기 — Google은 연결된 상태
@@ -268,19 +268,9 @@ export default function PreviewMyInfoTab({ onNotice }: Props) {
         <div className="max-w-md">
           <h3 className="text-sm font-medium text-gray-900 flex items-center gap-1.5">
             알림 받기
-            <button
-                type="button"
-                onClick={() => setNotifyInfoOpen((v) => !v)}
-                aria-expanded={notifyInfoOpen}
-                aria-label="알림 받기 설명"
-                className={`w-4 h-4 rounded-full border text-[10px] font-semibold leading-none flex items-center justify-center transition-colors ${notifyInfoOpen ? "border-gold-500 bg-gold-500 text-white" : "border-gray-300 text-gray-400 hover:border-gray-400 hover:text-gray-600"}`}
-              >
-                i
-              </button>
+            {/* 설명은 대시보드 '예약 현황'과 같은 (i) 말풍선 */}
+            <InfoTip label="알림 받기 설명">가입할 때 적은 내 휴대폰 번호로 카카오 알림톡을 보내요. 손님 알림톡은 설정과 관계없이 발송돼요.</InfoTip>
           </h3>
-          {notifyInfoOpen && (
-            <p className="mt-1.5 text-xs text-gray-500 bg-gray-50 rounded-lg px-3 py-2 break-keep">가입할 때 적은 내 휴대폰 번호로 카카오 알림톡을 보내요. 손님 알림톡은 설정과 관계없이 발송돼요.</p>
-          )}
           <div className="mt-3 divide-y divide-gray-100">
             {([
               { key: "newOrder", title: "예약 접수 알림", desc: "" },

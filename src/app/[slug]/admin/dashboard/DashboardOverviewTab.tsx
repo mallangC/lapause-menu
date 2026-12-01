@@ -12,6 +12,7 @@ import { TodayColorsCard } from "./TodayColors";
 import InquiryChecklist from "./InquiryChecklist";
 import { ONBOARDING_SECTIONS, onboardingSectionIndex } from "@/lib/onboarding";
 import type { Plan } from "@/lib/subscriptionAccess";
+import InfoTip from "@/components/InfoTip";
 
 interface Props {
   companyId: string;
@@ -165,12 +166,22 @@ export default function DashboardOverviewTab({ companyId, slug, plan, onNavigate
     const todayStr = `${y}-${String(m).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
     // 예약 집계만 조회 — 예약이 바뀌었을 때(refreshKey)만 다시 불러온다
-    const [{ data: reservations }, { data: today }] = await Promise.all([
+    // 미확인·준비중은 오늘 이후 전체 (달이 넘어가는 예약도 놓치지 않게 — 지난 미확인은 새벽 크론이 자동 취소한다)
+    // 완료·취소는 이번 달 실적
+    const [{ data: upcoming }, { data: monthDone }, { data: today }] = await Promise.all([
       supabase
         .from("reservations")
         .select("status")
         .eq("company_id", companyId)
         .is("deleted_at", null)
+        .in("status", ["미확인", "준비중"])
+        .gte("desired_date", todayStr),
+      supabase
+        .from("reservations")
+        .select("status")
+        .eq("company_id", companyId)
+        .is("deleted_at", null)
+        .in("status", ["픽업/배송완료", "취소"])
         .gte("desired_date", monthStart)
         .lte("desired_date", monthEnd),
       supabase
@@ -182,7 +193,8 @@ export default function DashboardOverviewTab({ companyId, slug, plan, onNavigate
         .order("desired_time", { ascending: true }),
     ]);
 
-    if (reservations) {
+    if (upcoming && monthDone) {
+      const reservations = [...upcoming, ...monthDone];
       const counts = { 미확인: 0, 준비중: 0, 완료: 0, 취소: 0, total: reservations.length };
       for (const r of reservations) {
         if (r.status === "미확인") counts.미확인++;
@@ -543,12 +555,16 @@ export default function DashboardOverviewTab({ companyId, slug, plan, onNavigate
           )}
         </div>
 
-        {/* 예약 현황 (오늘~30일) */}
+        {/* 예약 현황 — 미확인·준비중은 오늘 이후 전체, 완료·취소는 이번 달 */}
         <div className="bg-white py-4 px-4 md:rounded-2xl md:px-5">
           <div className="flex items-center justify-between mb-3">
-            <div>
+            <div className="flex items-center gap-1.5">
               <h3 className="text-sm font-semibold text-gray-700">예약 현황</h3>
-              <p className="text-xs text-gray-400 mt-0.5">이번 달</p>
+              {/* 칸마다 세는 기간이 달라 (i)로 설명 */}
+              <InfoTip label="예약 현황 기준 보기">
+                <span className="block"><b className="font-semibold">미확인·준비중</b> — 오늘 이후 전체</span>
+                <span className="block"><b className="font-semibold">완료·취소</b> — 이번 달</span>
+              </InfoTip>
             </div>
             <button
               onClick={() => onNavigate("reservations")}

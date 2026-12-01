@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import RefreshButton from "./RefreshButton";
 
 export interface BillingLog {
   id: string;
@@ -22,9 +23,18 @@ interface Props {
   logs: BillingLog[];
 }
 
-type TypeFilter = "all" | "charge" | "refund" | "extend" | "discount";
+type TypeFilter = "all" | "charge" | "trial" | "refund" | "extend" | "discount";
+/** 화면에 보일 유형 — 무료체험 기록은 '결제'와 따로 */
+type ShownType = BillingLog["type"] | "trial";
 
-const TYPE_LABEL: Record<BillingLog["type"], string> = { charge: "결제", refund: "환불", extend: "기간 연장", discount: "할인 변경" };
+const TYPE_LABEL: Record<ShownType, string> = { charge: "결제", trial: "체험", refund: "환불", extend: "기간 연장", discount: "할인 변경" };
+
+/**
+ * 무료체험 기록 — 체험 시작·체험 중 카드 등록은 DB에 0원 '결제'(charge)로 남는다 (언제 체험을 시작했는지 이력용)
+ * 실제 결제가 아니라 화면에서는 '체험'으로 보여주고, 결제 필터·결제 건수에서는 뺀다
+ */
+const isTrialLog = (l: BillingLog) => l.type === "charge" && !l.amount && (l.reason ?? "").includes("무료체험");
+const shownType = (l: BillingLog): ShownType => (isTrialLog(l) ? "trial" : l.type);
 type StatusFilter = "all" | "success" | "fail";
 
 export default function BillingLogsTab({ logs }: Props) {
@@ -33,7 +43,7 @@ export default function BillingLogsTab({ logs }: Props) {
   const [search, setSearch] = useState("");
 
   const filtered = logs.filter((log) => {
-    if (typeFilter !== "all" && log.type !== typeFilter) return false;
+    if (typeFilter !== "all" && shownType(log) !== typeFilter) return false;
     if (statusFilter === "success" && !log.success) return false;
     if (statusFilter === "fail" && log.success) return false;
     if (search.trim() && !(log.company_name ?? "").includes(search.trim())) return false;
@@ -54,10 +64,10 @@ export default function BillingLogsTab({ logs }: Props) {
   return (
     <div className="space-y-4">
       {/* 요약 */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4">
         <div className="bg-white border border-gray-200 rounded-2xl p-5">
           <p className="text-xs text-gray-400 mb-1">전체 결제 건수</p>
-          <p className="text-2xl font-semibold text-gray-900">{logs.filter(l => l.type === "charge" && l.success).length}</p>
+          <p className="text-2xl font-semibold text-gray-900">{logs.filter(l => shownType(l) === "charge" && l.success).length}</p>
           <p className="text-xs text-gray-400 mt-1">성공 기준</p>
         </div>
         <div className="bg-white border border-gray-200 rounded-2xl p-5">
@@ -87,10 +97,11 @@ export default function BillingLogsTab({ logs }: Props) {
             className="w-full text-sm outline-none placeholder-gray-300"
           />
         </div>
+        <RefreshButton />
 
         {/* 유형 필터 */}
         <div className="flex bg-white border border-gray-200 rounded-xl overflow-hidden text-sm">
-          {(["all", "charge", "refund", "extend", "discount"] as TypeFilter[]).map(t => (
+          {(["all", "charge", "trial", "refund", "extend", "discount"] as TypeFilter[]).map(t => (
             <button
               key={t}
               onClick={() => setTypeFilter(t)}
@@ -146,12 +157,13 @@ export default function BillingLogsTab({ logs }: Props) {
                   </td>
                   <td className="px-5 py-3.5">
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
+                      shownType(log) === "trial" ? "bg-gray-100 text-gray-500" :
                       log.type === "charge" ? "bg-blue-50 text-blue-600" :
                       log.type === "extend" ? "bg-green-50 text-green-600" :
                       log.type === "discount" ? "bg-gold-100 text-gold-600" :
                       "bg-orange-50 text-orange-500"
                     }`}>
-                      {TYPE_LABEL[log.type] ?? log.type}
+                      {TYPE_LABEL[shownType(log)] ?? log.type}
                     </span>
                   </td>
                   <td className="px-5 py-3.5">

@@ -16,10 +16,14 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url, 301);
   }
 
-  // /:slug/admin 라우트가 아니면 로그인 여부와 무관한 공개 페이지/API이므로
-  // Supabase 세션 조회(네트워크 왕복)를 아예 생략한다 — Workers CPU 시간 절약
+  // /:slug/admin 라우트 — 로그인 확인 + 세션 갱신 + 미인증이면 로그인으로
   const slugMatch = pathname.match(/^\/([^/]+)\/admin(\/.*)?$/);
-  if (!slugMatch) {
+  // 서버에서 로그인 상태를 읽는 다른 페이지 — 세션 갱신만 (이동은 각 페이지가 정한다)
+  // 여기서 갱신해 두지 않으면 서버 컴포넌트가 만료된 토큰을 갱신하고도 쿠키에 저장하지 못해, 브라우저에 이미 쓴 갱신 토큰이 남는다.
+  // 그 토큰이 나중(10초 뒤)에 다시 쓰이면 Supabase가 '도난된 토큰'으로 보고 세션을 끊어 로그인이 풀린다.
+  const refreshOnly = /^\/(login|setup|plan|announcements|admin)(\/.*)?$/.test(pathname);
+  // 그 밖의 공개 페이지/API는 세션 조회를 아예 생략한다 — Workers CPU 시간 절약
+  if (!slugMatch && !refreshOnly) {
     return NextResponse.next({ request });
   }
 
@@ -45,6 +49,13 @@ export async function updateSession(request: NextRequest) {
       },
     }
   );
+
+  if (!slugMatch) {
+    // 갱신만 — getSession은 쿠키만 읽고, 토큰이 만료됐을 때만 Supabase에 갱신 요청을 1번 보낸다 (평소엔 네트워크 요청 없음)
+    // 로그인 판단은 각 페이지가 getUser로 따로 한다
+    await supabase.auth.getSession();
+    return supabaseResponse;
+  }
 
   const {
     data: { user },

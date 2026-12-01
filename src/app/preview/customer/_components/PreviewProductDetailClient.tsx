@@ -8,6 +8,8 @@ import { Product } from "@/types";
 import { useDetailImageFollow } from "@/hooks/useDetailImageFollow";
 import { FLOWER_COLOR_MAP, BADGE_COLORS, PRODUCT_TYPES, SEASONS } from "@/lib/constants";
 import PreviewFlowerNotice from "./PreviewFlowerNotice";
+import { PREVIEW_COLOR_MIN_PRICE } from "../../_mockStore";
+import { DEFAULT_COLOR_LEAD_DAYS } from "@/lib/todayColors";
 import PreviewStoreHeader from "./PreviewStoreHeader";
 
 interface ProductDetailClientProps {
@@ -304,6 +306,9 @@ export default function PreviewProductDetailClient({
             )
           }
           onClose={() => setNoticeOpen(false)}
+          orderGuide
+          // 색감 조건 — 예시 매장 값 (시즌 상품은 색을 고르지 않아 뺀다, 실제와 같은 기준)
+          colorRule={product.seasons?.length ? null : { minPrice: PREVIEW_COLOR_MIN_PRICE, leadDays: DEFAULT_COLOR_LEAD_DAYS }}
         />
       )}
 

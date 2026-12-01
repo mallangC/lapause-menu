@@ -18,6 +18,7 @@ import VolumeRefs, { type VolumeRef } from "@/components/VolumeRefs";
 import ColorMinPriceHint from "@/components/ColorMinPriceHint";
 import { volumeJudgeRefs, volumeRefsForType, type SizeConfig } from "@/lib/sizeTiers";
 import { recommendProducts } from "@/lib/recommend";
+import { colorPriceAnswer, deliveryAnswer, deliveryAvailable, hasBusinessHours, placeAnswer, placeQuestion, telHref, todayPickupAnswer, type FaqKey, type StoreFaqData } from "@/lib/storeFaq";
 
 interface Props {
   slug: string;
@@ -55,6 +56,8 @@ interface Props {
   storePhone?: string | null;
   /** 결제창에서 돌아옴 — 보관해 둔 대화를 되살려 결제를 마무리한다 */
   returningFromPayment?: boolean;
+  /** '궁금한 게 있어요' — 매장 설정으로 바로 답하는 질문 (없으면 버튼 없음) */
+  faq?: StoreFaqData;
 }
 
 /** 대화형 추천 상품 카드에 필요한 것만 */
@@ -278,8 +281,10 @@ type Item =
   | { id: string; from: "shop"; photos: string[] }
   | { id: string; from: "shop"; summary: { label: string; value: string }[]; image?: string }
   | { id: string; from: "shop"; volume: VolumeRef[] }
-  // 바로가기 버튼 (예: 카카오톡으로 문의하기)
-  | { id: string; from: "shop"; link: { href: string; label: string } }
+  // 바로가기 버튼 (카카오톡으로 문의하기 · 전화하기 · 매장 위치 보기)
+  | { id: string; from: "shop"; link: { href: string; label: string; kind?: "kakao" | "chat" | "tel" | "map" } }
+  // 오늘 꽃 색상 — 색 동그라미와 이름
+  | { id: string; from: "shop"; colors: string[] }
   | { id: string; from: "me"; text: string; onEdit?: () => void; tight?: boolean }
   | { id: string; from: "me"; image: string };
 
@@ -296,7 +301,7 @@ const introOption = (name: string): Option => ({
   key: "intro",
 });
 
-export default function StoreWelcomeClient({ slug, companyName, logoImage, themeVars, consultEnabled, photos: basePhotos, photoProducts, photoPoolProducts = [], footer, sizeConfig, colorMinPrice = 0, photoMinPrice = 0, productTypes, products, logoNode, mobileBottomGap = 24, fromMenu = false, checkout, storePhone = null, returningFromPayment = false }: Props) {
+export default function StoreWelcomeClient({ slug, companyName, logoImage, themeVars, consultEnabled, photos: basePhotos, photoProducts, photoPoolProducts = [], footer, sizeConfig, colorMinPrice = 0, photoMinPrice = 0, productTypes, products, logoNode, mobileBottomGap = 24, fromMenu = false, checkout, storePhone = null, returningFromPayment = false, faq }: Props) {
   const router = useRouter();
 
   const menuHref = `/${slug}/menu`;
@@ -575,6 +580,101 @@ export default function StoreWelcomeClient({ slug, companyName, logoImage, theme
     } catch { /* 무시 */ }
     window.location.href = `/${slug}`;
   };
+
+  // ── 궁금한 게 있어요 — 주문 방식을 고르기 전에 매장 설정으로 바로 답한다 ──
+  // 답할 데이터가 있는 질문만 (배송 기능을 안 쓰면 배송비 질문 없음 등)
+  type ShopPart = Item extends infer T ? (T extends { from: "shop" } ? Omit<T, "id"> : never) : never;
+  const faqVolumes = productTypes.map((t) => ({ type: t, refs: volumeRefsForType(sizeConfig, t) })).filter((v) => v.refs.length > 0);
+  const faqQuestions: { key: FaqKey; text: string; answer: () => ShopPart[] }[] = [];
+  if (faq) {
+    if (faqVolumes.length > 0) {
+      faqQuestions.push({
+        key: "volume",
+        text: "금액대별 샘플 사진 보고 싶어요",
+        answer: () =>
+          faqVolumes.length === 1
+            ? [{ from: "shop", text: `금액대별 ${faqVolumes[0].type} 볼륨감이에요!\n사진을 누르면 크게 볼 수 있어요.` }, { from: "shop", volume: faqVolumes[0].refs }]
+            : [
+                { from: "shop", text: "금액대별 볼륨감이에요!\n사진을 누르면 크게 볼 수 있어요." },
+                ...faqVolumes.flatMap((v): ShopPart[] => [{ from: "shop", text: v.type }, { from: "shop", volume: v.refs }]),
+              ],
+      });
+    }
+    if (faq.colorPickEnabled) faqQuestions.push({ key: "colorPrice", text: "원하는 꽃 색 지정은 가능한가요?", answer: () => [{ from: "shop", text: colorPriceAnswer(faq) }] });
+    if (faq.colorPickEnabled && faq.todayColors.length > 0) {
+      faqQuestions.push({ key: "todayColors", text: "오늘 무슨 색 꽃 있어요?", answer: () => [{ from: "shop", text: "오늘은 이런 색 꽃이 들어왔어요!" }, { from: "shop", colors: faq.todayColors }] });
+    }
+    // 오늘 픽업 — 누른 순간의 시각으로 계산
+    if (hasBusinessHours(faq)) faqQuestions.push({ key: "todayPickup", text: "오늘 예약 가능한가요?", answer: () => [{ from: "shop", text: todayPickupAnswer(faq, productTypes) }] });
+    // 배송비 — 배송 기능을 쓰는 매장만
+    if (deliveryAvailable(faq)) faqQuestions.push({ key: "delivery", text: "배송 가능한가요?", answer: () => [{ from: "shop", text: deliveryAnswer(faq) }] });
+    const placeQ = placeQuestion(faq);
+    if (placeQ) {
+      faqQuestions.push({
+        key: "place",
+        text: placeQ,
+        answer: () => [
+          { from: "shop", text: placeAnswer(faq) },
+          ...(faq.locationUrl ? [{ from: "shop" as const, link: { href: faq.locationUrl, label: "매장 위치 보기", kind: "map" as const } }] : []),
+        ],
+      });
+    }
+    if (faq.kakaoChannelUrl || faq.phone) {
+      faqQuestions.push({
+        key: "contact",
+        text: "이 외에 궁금한 건 어디로 문의해요?",
+        answer: () => [
+          { from: "shop", text: faq.kakaoChannelUrl && faq.phone ? "카카오톡이나 전화로\n편하게 문의해 주세요!" : faq.kakaoChannelUrl ? "카카오톡으로 편하게 문의해 주세요!" : "전화로 편하게 문의해 주세요!" },
+          ...(faq.kakaoChannelUrl ? [{ from: "shop" as const, link: { href: faq.kakaoChannelUrl, label: "카카오톡으로 문의하기", kind: "chat" as const } }] : []),
+          ...(faq.phone ? [{ from: "shop" as const, link: { href: telHref(faq.phone), label: `전화하기 ${faq.phone}`, kind: "tel" as const } }] : []),
+        ],
+      });
+    }
+  }
+  // 질문 목록을 펼쳤는지 · 주고받은 말 · 이미 물어본 질문
+  const [faqOpen, setFaqOpen] = useState(false);
+  const [faqItems, setFaqItems] = useState<Item[]>([]);
+  const [faqAsked, setFaqAsked] = useState<FaqKey[]>([]);
+  const faqSeq = useRef(0);
+  const faqPush = (parts: (ShopPart | { from: "me"; text: string })[]) => {
+    const n = ++faqSeq.current;
+    setFaqItems((prev) => [...prev, ...parts.map((p, k) => ({ ...p, id: `faq${n}-${k}` }) as Item)]);
+  };
+  // 손님이 누른 뒤 가게 답이 나올 때까지 — 버튼을 감춰 둔다 (눌렀다 → 버튼이 잠깐 보였다 → 사라졌다 → 다시 나오는 깜빡임 없이)
+  const [faqBusy, setFaqBusy] = useState(false);
+  const faqReply = (parts: () => ShopPart[], wait: number) => {
+    setFaqBusy(true);
+    later(250, () =>
+      shopSays(() => {
+        faqPush(parts());
+        setFaqBusy(false);
+      }, wait)
+    );
+  };
+  const openFaq = () => {
+    holdHeight();
+    setFaqOpen(true);
+    faqPush([{ from: "me", text: "궁금한 게 있어요" }]);
+    faqReply(() => [{ from: "shop", text: "네, 어떤 게 궁금하세요?" }], 600);
+  };
+  const askFaq = (q: (typeof faqQuestions)[number]) => {
+    holdHeight();
+    setFaqAsked((a) => [...a, q.key]);
+    faqPush([{ from: "me", text: q.text }]);
+    faqReply(q.answer, 750);
+  };
+  // 이제 주문할게요 — 주고받은 질문은 지우고 첫 화면(인사 · 주문 방식 질문)부터 다시
+  const closeFaq = () => {
+    clearLater();
+    setTyping(false);
+    setFaqBusy(false);
+    setFaqOpen(false);
+    setFaqItems([]);
+    setFaqAsked([]);
+    if (colRef.current) colRef.current.style.minHeight = "";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const faqLeft = faqQuestions.filter((q) => !faqAsked.includes(q.key));
 
   const pick = (o: Option) => {
     // '사진 보고 직접 고를게요' — 대답 없이 바로 메뉴판으로
@@ -894,6 +994,8 @@ export default function StoreWelcomeClient({ slug, companyName, logoImage, theme
   // ── 화면에 그릴 대화 ──
   const items: Item[] = [];
   items.push(...intro.slice(0, introShown));
+  // 주문 방식을 고르기 전에 주고받은 '궁금한 게 있어요'
+  items.push(...faqItems);
   if (choice) items.push({ id: "choice", from: "me", text: choice.text });
   if (choice && replied) items.push({ id: "reply", from: "shop", text: choice.reply });
   for (let i = 0; i < asked; i++) {
@@ -986,7 +1088,7 @@ export default function StoreWelcomeClient({ slug, companyName, logoImage, theme
   const current = !typing && asked > 0 && answers.length < asked && !inCheckout ? QS[asked - 1] : null;
   // 사진을 기다리는 중 (가게가 부탁한 뒤 · 아직 못 받았을 때)
   const waitingPhoto = !!current?.photo;
-  const showLanding = !typing && introShown >= introTotal && !choice && !inCheckout;
+  const showLanding = !typing && !faqBusy && introShown >= introTotal && !choice && !inCheckout;
 
   // ── 화면 위치: 위로만, 한 번만 (주문 정보 대화와 같게) ──
   // 답을 고르면 답 버튼이 사라진 자리는 빈 공간으로 남기고(대화 높이를 붙잡아 둔다 — 페이지가 짧아져 화면이 끌려 내려가지 않게)
@@ -999,7 +1101,8 @@ export default function StoreWelcomeClient({ slug, companyName, logoImage, theme
   };
   useEffect(() => {
     const el = endRef.current;
-    if (!choice || !el || inCheckout) return;
+    // 주문 방식을 고르기 전에도 '궁금한 게 있어요'를 주고받았으면 같은 규칙으로
+    if ((!choice && faqItems.length === 0) || !el || inCheckout) return;
     const line = window.innerWidth < 768 ? window.innerHeight - mobileBottomGap : window.innerHeight * (2 / 3);
     const d = el.getBoundingClientRect().top - line;
     if (d > 2) window.scrollTo({ top: window.scrollY + d, behavior: "smooth" });
@@ -1010,7 +1113,7 @@ export default function StoreWelcomeClient({ slug, companyName, logoImage, theme
       if (natural >= parseFloat(col.style.minHeight)) col.style.minHeight = "";
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items.length, typing, current, choice]);
+  }, [items.length, typing, current, choice, faqOpen]);
 
   // 가게 프로필 — 로고가 있으면 로고, 없으면 가게 이름 첫 글자
   const avatar = (
@@ -1124,16 +1227,48 @@ export default function StoreWelcomeClient({ slug, companyName, logoImage, theme
                       <VolumeRefs refs={m.volume} />
                     </ChipRow>
                   ) : "link" in m ? (
-                    // 카카오톡 문의 바로가기 — 카카오 노란 버튼
-                    <a
-                      href={m.link.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl rounded-tl-md bg-[#FEE500] text-[#191919] font-medium text-[15px] hover:brightness-95 transition"
-                    >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="#191919" aria-hidden><path d="M12 3C6.477 3 2 6.477 2 10.832c0 2.838 1.793 5.325 4.5 6.774L5.5 21l3.868-2.06C10.2 19.3 11.09 19.5 12 19.5c5.523 0 10-3.477 10-7.832C22 6.477 17.523 3 12 3z" /></svg>
-                      {m.link.label}
-                    </a>
+                    (m.link.kind ?? "kakao") === "kakao" ? (
+                      // 카카오톡 문의 바로가기 — 카카오 노란 버튼
+                      <a
+                        href={m.link.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl rounded-tl-md bg-[#FEE500] text-[#191919] font-medium text-[15px] hover:brightness-95 transition"
+                      >
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="#191919" aria-hidden><path d="M12 3C6.477 3 2 6.477 2 10.832c0 2.838 1.793 5.325 4.5 6.774L5.5 21l3.868-2.06C10.2 19.3 11.09 19.5 12 19.5c5.523 0 10-3.477 10-7.832C22 6.477 17.523 3 12 3z" /></svg>
+                        {m.link.label}
+                      </a>
+                    ) : (
+                      // 궁금한 게 있어요의 카카오톡 문의 · 전화하기 · 매장 위치 보기 — 다른 말풍선과 어울리는 흰 버튼 (카카오톡은 로고 없이)
+                      <a
+                        href={m.link.href}
+                        {...(m.link.kind === "tel" ? {} : { target: "_blank", rel: "noopener noreferrer" })}
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl rounded-tl-md bg-white border border-gold-400 text-gold-600 font-medium text-[15px] hover:bg-gold-500 hover:text-white transition-colors"
+                      >
+                        {m.link.kind === "chat" ? (
+                          // 카카오톡 말풍선 모양 — 전화 아이콘처럼 글자색 한 가지로 (마우스를 올리면 함께 흰색)
+                          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12 3C6.477 3 2 6.477 2 10.832c0 2.838 1.793 5.325 4.5 6.774L5.5 21l3.868-2.06C10.2 19.3 11.09 19.5 12 19.5c5.523 0 10-3.477 10-7.832C22 6.477 17.523 3 12 3z" /></svg>
+                        ) : m.link.kind === "tel" ? (
+                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 0 0 2.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 0 1-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 0 0-1.091-.852H4.5A2.25 2.25 0 0 0 2.25 4.5v2.25Z" /></svg>
+                        ) : (
+                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" /><path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" /></svg>
+                        )}
+                        {m.link.label}
+                      </a>
+                    )
+                  ) : "colors" in m ? (
+                    // 오늘 꽃 색상 — 색 동그라미와 이름 (흰색은 테두리로 보이게)
+                    <div className="inline-flex flex-wrap gap-x-3 gap-y-2 max-w-[300px] px-4 py-3 rounded-2xl rounded-tl-md bg-white">
+                      {m.colors.map((c) => (
+                        <span key={c} className="inline-flex items-center gap-1.5 text-[15px] text-gray-800">
+                          <span
+                            className={`w-4 h-4 rounded-full shrink-0 border ${c === "흰색" ? "border-gray-300" : "border-black/5"}`}
+                            style={{ backgroundColor: FLOWER_COLOR_MAP[c] ?? "#a8a29e" }}
+                          />
+                          {c}
+                        </span>
+                      ))}
+                    </div>
                   ) : "summary" in m ? (
                     // 받은 답 정리 — 사장님이 주문 내용을 받아 적은 메모처럼
                     <div className="w-full max-w-[300px] rounded-2xl rounded-tl-md bg-white px-4 py-3.5">
@@ -1201,7 +1336,23 @@ export default function StoreWelcomeClient({ slug, companyName, logoImage, theme
           )}
 
           {/* 첫 질문 — 주문 방식 고르기 */}
-          {showLanding && (
+          {/* 궁금한 게 있어요 — 남은 질문 버튼, 맨 아래 '이제 주문할게요' */}
+          {showLanding && faqOpen && (
+            <div className="flex flex-col items-end gap-2 mt-6">
+              <div className="self-stretch pl-10 flex flex-wrap justify-end gap-2">
+                {faqLeft.map((q, i) => (
+                  <button key={q.key} type="button" onClick={() => askFaq(q)} className={`whitespace-nowrap ${replyBtn}`} style={{ animationDelay: `${i * 0.04}s` }}>
+                    {q.text}
+                  </button>
+                ))}
+              </div>
+              <button type="button" onClick={closeFaq} className={`mt-1 whitespace-nowrap ${replyBtn} !bg-gold-500 !border-gold-500 !text-white hover:!bg-gold-600 hover:!border-gold-600`}>
+                이제 주문할게요
+              </button>
+            </div>
+          )}
+
+          {showLanding && !faqOpen && (
             <div className="flex flex-col items-end gap-2 mt-6">
               {options.map((o, i) => {
                 // 사진 주문 — 고르기 전에 최소 금액을 알린다 (위쪽 테두리에 걸친 연한 라벨 — 홍보처럼 튀지 않게)
@@ -1233,6 +1384,21 @@ export default function StoreWelcomeClient({ slug, companyName, logoImage, theme
                   </div>
                 );
               })}
+              {/* 주문 전에 궁금한 것 — 답할 수 있는 질문이 남아 있을 때만 (주문 방법과 섞이지 않게 점선 테두리) */}
+              {faqLeft.length > 0 && (
+                <button
+                  type="button"
+                  data-coach="welcome-faq"
+                  onClick={openFaq}
+                  className={`inline-flex items-center gap-1.5 !border-dashed !bg-white/60 hover:!bg-gold-500 hover:!border-solid ${replyBtn}`}
+                  style={{ animationDelay: `${options.length * 0.07}s` }}
+                >
+                  <svg className="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z" />
+                  </svg>
+                  궁금한 게 있어요
+                </button>
+              )}
             </div>
           )}
 

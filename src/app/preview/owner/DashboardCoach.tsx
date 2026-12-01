@@ -78,7 +78,7 @@ export const DASHBOARD_EXTRA_STEPS: CoachStep[] = [
     selectors: ['[data-coach="own-counts"]'],
     pad: 0,
     title: "예약 현황",
-    body: "이번 달 예약을 상태별로 나눠 보여줘요.\n숫자를 누르면 그 상태의 예약만 모아서\n바로 확인할 수 있어요.",
+    body: "예약을 상태별로 나눠 보여줘요.\n미확인·준비중은 다음 달 예약까지 모두 세요.\n숫자를 누르면 그 상태의 예약만 모아서\n바로 확인할 수 있어요.",
   },
   {
     selectors: ['[data-coach="own-features"]'],

@@ -22,7 +22,7 @@ export default function PrivacyPage() {
         <div>
           <p className="text-xs font-semibold tracking-[0.2em] text-gold-500 uppercase mb-3">Privacy Policy</p>
           <h1 className="text-2xl font-light text-gray-900 mb-2">개인정보처리방침</h1>
-          <p className="text-sm text-gray-400">최종 업데이트: 2026년 11월 20일</p>
+          <p className="text-sm text-gray-400">최종 업데이트: 2026년 12월 1일</p>
         </div>
 
         <div className="bg-white border-t border-b border-beige-200 text-sm text-gray-600 leading-relaxed">
@@ -77,7 +77,9 @@ export default function PrivacyPage() {
               <li>구독 결제·환불 처리 및 관련 안내 (이메일)</li>
               <li>새 예약 접수 등 매장 운영 알림 (카카오 알림톡 또는 문자)</li>
               <li>약관·개인정보처리방침 변경, 서비스 장애 등 필수 공지</li>
+              <li>서비스 이용 기록 분석을 통한 서비스 개선, 부정 이용 방지, 고객 문의 대응</li>
             </ul>
+            <p className="text-gray-500">회원 정보는 Flo.Aide 운영 담당자만 위 목적 범위에서 열람합니다.</p>
             <p className="font-medium text-gray-800 pt-2">다. 네이버 예약 손님</p>
             <ul className="list-disc list-inside space-y-1 text-gray-500 pl-2">
               <li>사장님의 예약 관리 화면에 네이버 예약을 등록하고, 손님이 취소한 예약을 취소로 반영</li>

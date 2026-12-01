@@ -1,6 +1,7 @@
 "use client";
 
 import PreviewCoach, { type CoachStep } from "../PreviewCoach";
+import { STORE_FAQ_ENABLED } from "@/lib/storeFaq";
 
 // 손님 화면 첫 페이지(대화형 상담) 코치마크 — 처음 나오는 주문 방법 4가지만 설명하고 직접 해보게 한다
 // (설명은 가입을 고민하는 사장님이 보는 것이라, 사장님에게 좋은 점 위주로)
@@ -29,6 +30,13 @@ const STEPS: CoachStep[] = [
     title: "메뉴판에서 고르기",
     body: "사장님이 등록한 상품 사진과 금액을 보고\n손님이 직접 골라 예약할 수 있어요",
   },
+  // 숨겨 둔 기능 — STORE_FAQ_ENABLED 가 true 일 때만 설명한다
+  ...(!STORE_FAQ_ENABLED ? [] : [{
+    selectors: ['[data-coach="welcome-faq"]'],
+    radius: 16,
+    title: "궁금한 게 있어요",
+    body: "금액대별 샘플 사진, 꽃 색 지정, 오늘 예약, 배송비, 위치·주차처럼\n자주 받는 질문에 사장님이 입력해 둔 정보로 자동으로 답해요\n입력하지 않은 정보의 질문은 보이지 않아요",
+  }]),
 ];
 
 export default function WelcomeCoach() {

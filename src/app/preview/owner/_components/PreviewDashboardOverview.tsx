@@ -7,6 +7,7 @@ import QRCode from "qrcode";
 import type { Reservation } from "@/app/[slug]/admin/dashboard/reservations/types";
 import { MOCK_SETTINGS } from "../_mock";
 import { PREVIEW_TODAY_STR } from "../_mockReservations";
+import InfoTip from "@/components/InfoTip";
 
 interface Props {
   /** 목업 예약 (예약 관리 탭과 같은 데이터) */
@@ -93,12 +94,14 @@ function CheckItem({ ok, label, tab, onNavigate }: { ok: boolean; label: string;
 export default function PreviewDashboardOverview({ reservations, onNavigate }: Props) {
   const settings: Settings = MOCK_SETTINGS;
   const companyPhone: string | null = MOCK_SETTINGS.company_phone;
-  // 예약 집계는 목업 예약에서 계산 — 이번 달(11월)·오늘(11/10) 기준 (실제 화면의 DB 집계와 같은 규칙)
+  // 예약 집계는 목업 예약에서 계산 — 실제 화면의 DB 집계와 같은 규칙
+  // 미확인·준비중은 오늘(11/10) 이후 전체, 완료·취소는 이번 달(11월)
   const monthPrefix = PREVIEW_TODAY_STR.slice(0, 7);
   const monthRows = reservations.filter((r) => r.desired_date.startsWith(monthPrefix));
+  const upcomingRows = reservations.filter((r) => r.desired_date >= PREVIEW_TODAY_STR);
   const reservationCounts: ReservationCounts = {
-    미확인: monthRows.filter((r) => r.status === "미확인").length,
-    준비중: monthRows.filter((r) => r.status === "준비중").length,
+    미확인: upcomingRows.filter((r) => r.status === "미확인").length,
+    준비중: upcomingRows.filter((r) => r.status === "준비중").length,
     완료: monthRows.filter((r) => r.status === "픽업/배송완료").length,
     취소: monthRows.filter((r) => r.status === "취소").length,
     total: monthRows.length,
@@ -456,12 +459,16 @@ export default function PreviewDashboardOverview({ reservations, onNavigate }: P
           )}
         </div>
 
-        {/* 예약 현황 (오늘~30일) */}
+        {/* 예약 현황 — 미확인·준비중은 오늘 이후 전체, 완료·취소는 이번 달 */}
         <div data-coach="own-counts" className="bg-white py-4 px-4 md:rounded-2xl md:px-5">
           <div className="flex items-center justify-between mb-3">
-            <div>
+            <div className="flex items-center gap-1.5">
               <h3 className="text-sm font-semibold text-gray-700">예약 현황</h3>
-              <p className="text-xs text-gray-400 mt-0.5">이번 달</p>
+              {/* 칸마다 세는 기간이 달라 (i)로 설명 */}
+              <InfoTip label="예약 현황 기준 보기">
+                <span className="block"><b className="font-semibold">미확인·준비중</b> — 오늘 이후 전체</span>
+                <span className="block"><b className="font-semibold">완료·취소</b> — 이번 달</span>
+              </InfoTip>
             </div>
             <button
               onClick={() => onNavigate("reservations")}

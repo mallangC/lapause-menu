@@ -13,6 +13,7 @@ import { DEFAULT_COLOR_LEAD_DAYS } from "@/lib/todayColors";
 import { DEFAULT_TYPE_KEY } from "@/lib/productTypes";
 import { useStoreProductTypes } from "./useStoreProductTypes";
 import { AFTER_HOURS_END_OPTIONS, AFTER_HOURS_NOTE_MAX, AFTER_HOURS_START_OPTIONS, DEFAULT_AFTER_HOURS_END, DEFAULT_AFTER_HOURS_START, DEFAULT_INSTANT_MENU_NAME } from "@/lib/afterHours";
+import { InfoIcon } from "@/components/InfoTip";
 
 interface Props {
   companyId: string;
@@ -258,9 +259,9 @@ export default function BusinessSettingsTab({ companyId, settings, onSettingsSav
                 onClick={() => setColorInfoOpen((v) => !v)}
                 aria-expanded={colorInfoOpen}
                 aria-label="색·사진 맞춤 최소 금액 설명"
-                className={`w-4 h-4 rounded-full border text-[10px] font-semibold leading-none flex items-center justify-center transition-colors ${colorInfoOpen ? "border-gold-500 bg-gold-500 text-white" : "border-gray-300 text-gray-400 hover:border-gray-400 hover:text-gray-600"}`}
+                className="flex"
               >
-                i
+                <InfoIcon active={colorInfoOpen} />
               </button>
             </h3>
             {colorInfoOpen && (
@@ -383,9 +384,9 @@ export default function BusinessSettingsTab({ companyId, settings, onSettingsSav
                   onClick={() => setAfterHoursInfoOpen((v) => !v)}
                   aria-expanded={afterHoursInfoOpen}
                   aria-label="영업시간 외 수령 및 판매 설명"
-                  className={`w-4 h-4 rounded-full border text-[10px] font-semibold leading-none flex items-center justify-center transition-colors ${afterHoursInfoOpen ? "border-gold-500 bg-gold-500 text-white" : "border-gray-300 text-gray-400 hover:border-gray-400 hover:text-gray-600"}`}
+                  className="flex"
                 >
-                  i
+                  <InfoIcon active={afterHoursInfoOpen} />
                 </button>
               </h3>
               <p className="text-xs text-gray-400 mt-0.5 break-keep">

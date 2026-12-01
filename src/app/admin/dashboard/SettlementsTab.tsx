@@ -488,7 +488,7 @@ export default function SettlementsTab({ companies }: Props) {
             ) : (
               <>
                 {/* 요약 */}
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4">
                   <div className="bg-white border border-gray-200 rounded-2xl p-5">
                     <p className="text-xs text-gray-400 mb-1">결제 총액</p>
                     <p className="text-2xl font-semibold text-gray-900">{fmtMoney(history.reduce((s, i) => s + i.gross_amount, 0))}</p>
