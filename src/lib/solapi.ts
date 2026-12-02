@@ -6,8 +6,8 @@ const TEMPLATES = {
   /** 고객 → 예약 확정 시 발송 (#{주차정보} 줄 · [주문 확인하기] 버튼 https://www.flo-aide.com/#{LINK}, #{LINK} = 매장/order/주문코드) */
   RESERVATION_RECEIVED: "KA01TP261119215013966yyrjZOj2BJf",
   /**
-   * 고객 → 예약 확정 시 발송 (위 템플릿 + 📌 예약 확인 정보 바로 아래 #{안내사항}) — ⚠️ 검수 대기 중
-   * src/lib/confirmNotice.ts CONFIRM_NOTICE_ENABLED 를 true 로 바꾸면 위 템플릿 대신 이걸 쓴다
+   * 고객 → 예약 확정 시 발송 (위 템플릿 + 📌 예약 확인 정보 바로 아래 #{안내사항}) — 검수 완료, 2026-12-02 적용
+   * src/lib/confirmNotice.ts CONFIRM_NOTICE_ENABLED 가 true 라 위 템플릿 대신 이걸 쓴다
    */
   RESERVATION_RECEIVED_WITH_NOTICE: "KA01TP2611300637082474I0L26NEiqw",
   /** 사장님 → 새 예약 접수 시 발송 (#{결제방법} 줄 포함) */
