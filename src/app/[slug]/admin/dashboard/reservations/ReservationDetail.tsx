@@ -1,5 +1,6 @@
 "use client";
 
+import InfoTip from "@/components/InfoTip";
 import { useState, useRef, useEffect, createContext, useContext } from "react";
 import { ORDER_PATH_DESC, ORDER_PATH_LABEL, trafficSourceLabel, type OrderPath } from "@/lib/trafficSource";
 import { Reservation, canDeleteReservation } from "./types";
@@ -929,11 +930,13 @@ export default function ReservationDetail({
               <p className="text-sm font-medium text-gray-900">주문 정보</p>
               {r.channel && <Row label="채널">{r.channel}</Row>}
               <Row label="주문 경로">
-                {ORDER_PATH_LABEL[r.order_path as OrderPath] ?? "—"}
-                {/* 이름만으로 어떤 주문인지 헷갈리지 않게 — 그 경로의 한 줄 설명 */}
-                {ORDER_PATH_DESC[r.order_path as OrderPath] && (
-                  <span className="block text-xs text-gray-400 mt-0.5">{ORDER_PATH_DESC[r.order_path as OrderPath]}</span>
-                )}
+                <span className="inline-flex items-center gap-1 align-middle">
+                  {ORDER_PATH_LABEL[r.order_path as OrderPath] ?? "—"}
+                  {/* 이름만으로 어떤 주문인지 헷갈리지 않게 — (i)를 누르면 그 경로의 한 줄 설명 */}
+                  {ORDER_PATH_DESC[r.order_path as OrderPath] && (
+                    <InfoTip label="주문 경로 설명">{ORDER_PATH_DESC[r.order_path as OrderPath]}</InfoTip>
+                  )}
+                </span>
               </Row>
               {/* 유입 — 손님이 직접 한 주문만 (사장님 추가·링크결제는 유입이 없어 줄을 뺀다) */}
               {r.order_path !== "manual" && r.order_path !== "pay_link" && <Row label="유입">{trafficSourceLabel(r.traffic_source)}</Row>}
