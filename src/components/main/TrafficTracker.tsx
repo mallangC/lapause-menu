@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { normalizeTrafficSource, readTrafficSource, saveTrafficSource } from "@/lib/trafficSource";
 
 // 매장 공개 페이지(메뉴판·상품 상세·장바구니·맞춤 주문)에 들어오면
-// 1) 주소의 ?utm_source= (예전 링크는 ?from=) 를 이번 방문의 유입 출처로 기억하고 — 이후 어느 경로로 주문해도 함께 저장된다
+// 1) 주소의 ?utm_source= (예전 링크는 ?from=) 를 유입 출처로 7일 동안 기억하고 (새 탭·다시 방문 포함) — 그 안에 어느 경로로 주문해도 함께 저장된다
 // 2) 같은 브라우저 기준 하루 1번만 방문 수를 기록한다 (새로고침·페이지 이동은 다시 세지 않음)
 export default function TrafficTracker({ slug }: { slug: string }) {
   useEffect(() => {

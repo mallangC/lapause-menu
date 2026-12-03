@@ -48,7 +48,9 @@ const CHANNEL_COLORS: Record<string, string> = {
   "Flo.Aide": "#4D7CFE",
   네이버: "#03C75A",
   카카오: "#FEE500",
-  워크인: "#fb923c",
+  인스타: "#E1306C",
+  당근: "#FF6F0F",
+  워크인: "#64748b",
   기타: "#d1d5db",
 };
 const DELIVERY_COLORS: Record<string, string> = {

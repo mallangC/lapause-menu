@@ -65,6 +65,8 @@ ${dateGuide(now)}
 [칸 채우기 규칙]
 - 메시지에 없는 정보는 null. 지어내지 마.
 - ordererPhone, recipientPhone은 숫자만 (예: "01012345678").
+- channel(주문 경로)은 글에 경로가 적혀 있을 때만 (예: 이름 옆 "(카카오)", "카톡으로 주문"): 카카오톡·카톡 → 카카오 / 네이버·톡톡·네이버 예약 → 네이버 / 인스타그램·인스타 DM → 인스타 / 당근·당근마켓 → 당근 / 매장 방문 → 워크인. 경로 이름은 ordererName에 넣지 마. 없으면 null.
+- 이름·연락처·시간만 짧게 적은 메모(예: "박새롬(카카오) 010-1234-5678 오전 8:20")도 그대로 읽어. 날짜가 없으면 pickupDate는 null, 시간은 pickupTime에.
 - productType은 반드시 다음 중 하나 (맞는 게 없으면 null): ${productTypes.join(", ")}
 - price는 원 단위 숫자. "5만원대", "5만원 정도" → 50000.
 - mood는 다음 중 확실히 맞는 것만 (애매하면 null로 두고 원문은 requests에): ${moods.join(", ")}
@@ -119,6 +121,7 @@ export function reservationResponseSchema({ productTypes, moods }: Pick<Reservat
       pickupDate: { ...str, description: "YYYY-MM-DD" },
       pickupTime: { ...str, description: "HH:mm (24시간)" },
       deliveryType: { type: "STRING", nullable: true, enum: ["픽업", "배송"] },
+      channel: { type: "STRING", nullable: true, enum: ["네이버", "카카오", "인스타", "당근", "워크인"] },
       recipientName: str,
       recipientPhone: str,
       address: str,
@@ -167,6 +170,8 @@ export interface ParsedReservation {
   pickupDate: string | null;
   pickupTime: string | null;
   deliveryType: "픽업" | "배송" | null;
+  /** 주문 경로 (예약 추가 폼의 채널) */
+  channel?: "네이버" | "카카오" | "인스타" | "당근" | "워크인" | null;
   recipientName: string | null;
   recipientPhone: string | null;
   address: string | null;

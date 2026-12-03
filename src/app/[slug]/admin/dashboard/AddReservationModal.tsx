@@ -7,6 +7,7 @@ import DaumPostcodeEmbed from "react-daum-postcode";
 import { Reservation, ReservationItem } from "./reservations/types";
 import { formatPhone, parsePhone, formatMoney, parseMoney } from "@/lib/format";
 import type { ParsedReservation } from "@/lib/ai/reservationPrompt";
+import { quickParseReservation, type QuickReservation } from "@/lib/quickReservationParse";
 import DatePicker, { registerLocale } from "react-datepicker";
 import { ko } from "date-fns/locale";
 import "react-datepicker/dist/react-datepicker.css";
@@ -121,25 +122,7 @@ interface Props {
   reservationId?: string;
 }
 
-const CHANNELS = ["Flo.Aide", "네이버", "카카오", "워크인"];
-const CHANNEL_STYLE: Record<string, string> = {
-  네이버: "border-[#03C75A] bg-[#03C75A] text-white",
-  카카오: "border-[#FEE500] bg-[#FEE500] text-gray-800",
-  워크인: "border-orange-400 bg-orange-400 text-white",
-  "Flo.Aide": "border-gold-500 bg-gold-500 text-white",
-};
-const CHANNEL_ACTIVE_TEXT: Record<string, string> = {
-  네이버: "text-[#03C75A]",
-  카카오: "text-yellow-500",
-  워크인: "text-orange-400",
-  "Flo.Aide": "text-gold-600",
-};
-const CHANNEL_IDLE: Record<string, string> = {
-  네이버: "border-gray-200 text-gray-500 hover:border-[#03C75A] hover:text-[#03C75A]",
-  카카오: "border-gray-200 text-gray-500 hover:border-yellow-400 hover:text-yellow-600",
-  워크인: "border-gray-200 text-gray-500 hover:border-orange-400 hover:text-orange-400",
-  "Flo.Aide": "border-gray-200 text-gray-500 hover:border-gold-500 hover:text-gold-600",
-};
+const CHANNELS = ["Flo.Aide", "네이버", "카카오", "인스타", "당근", "워크인"];
 const DELIVERY_TYPES = ["픽업", "배송"];
 const GENDERS = ["여성", "남성", "부모님"];
 const AGES = ["10대", "20대", "30대", "40대", "50대 이상"];
@@ -327,9 +310,61 @@ export default function AddReservationModal({
   // ── 받은 주문 붙여넣기 ──
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
-  // AI로 채웠는지 (확인 안내) · 수령 시간이 없어 영업 시작 시간으로 넣었는지
+  // 자동으로 채웠는지 (확인 안내) · 날짜·시간을 짐작해 넣었으면 그 설명
   const [aiFilled, setAiFilled] = useState(false);
-  const [aiTimeGuessed, setAiTimeGuessed] = useState(false);
+  const [fillNote, setFillNote] = useState("");
+
+  /** 수령 날짜·시간 넣기 — 시간이 없으면 그날 영업 시작 시간(없으면 10시), 날짜가 없으면 이미 고른 날짜(없으면 오늘). 짐작한 내용은 안내 문구로 돌려준다 */
+  const applyDateTime = (date: { y: number; m: number; d: number } | null, time: { h: number; mi: number } | null): string => {
+    if (!date && !time) return "";
+    const notes: string[] = [];
+    let y: number, m: number, d: number;
+    if (date) ({ y, m, d } = date);
+    else {
+      const base = selectedDate ?? new Date();
+      [y, m, d] = [base.getFullYear(), base.getMonth() + 1, base.getDate()];
+      notes.push(selectedDate ? "날짜가 없어 이미 고른 날짜에 시간만 넣었어요." : `날짜가 없어 오늘(${m}월 ${d}일)로 넣었어요.`);
+    }
+    let hh = 10, mm = 0;
+    if (time) [hh, mm] = [time.h, time.mi];
+    else {
+      const open = businessHours[String(new Date(y, m - 1, d).getDay())]?.open;
+      if (open && /^\d{1,2}:\d{2}$/.test(open)) [hh, mm] = open.split(":").map(Number);
+      notes.push("수령 시간이 없어 그날 영업 시작 시간으로 넣었어요.");
+    }
+    setSelectedDate(new Date(y, m - 1, d, hh, mm));
+    return notes.join(" ");
+  };
+
+  /** 짧은 한 줄 메모(이름·연락처·날짜·시간·주문 경로) — AI 없이 바로 채운다 */
+  const applyQuick = (q: QuickReservation) => {
+    if (q.ordererName) setOrdererName(q.ordererName);
+    if (q.ordererPhone) setOrdererPhone(formatPhone(q.ordererPhone));
+    if (q.channel) setChannel(q.channel);
+    if (q.deliveryType) setDeliveryType(q.deliveryType);
+    // 칸에 딱 맞지 않는 나머지 — 요청 사항 (이미 적어 둔 게 있으면 아래에 이어서)
+    if (q.requests) setRequests((prev) => (prev.trim() ? `${prev.trim()}\n${q.requests}` : q.requests!));
+    if (q.productType || q.price) {
+      setItems((prev) => {
+        const first = { ...prev[0] };
+        if (q.productType) first.type = q.productType;
+        if (q.price) first.price = String(q.price);
+        return [first, ...prev.slice(1)];
+      });
+    }
+    setFillNote(applyDateTime(q.date, q.time));
+    setAiFilled(true);
+    setAiError(null);
+    setShowPaste(false);
+    setPasteText("");
+  };
+
+  /** 네이버가 아닌 글 — 짧은 메모면 바로, 아니면 AI로 */
+  const autoFill = (text: string) => {
+    const q = quickParseReservation(text, allProductTypes);
+    if (q) { applyQuick(q); return true; }
+    return false;
+  };
 
   /** 네이버 예약 문구 — 정해진 규칙으로 바로 채운다. 이름·날짜를 하나도 못 읽으면(네이버 문구가 바뀐 경우 등) 바로 AI로 채운다 */
   const applyNaver = (text: string) => {
@@ -383,20 +418,11 @@ export default function AddReservationModal({
       if (r.ordererName) setOrdererName(r.ordererName);
       if (r.ordererPhone) setOrdererPhone(formatPhone(r.ordererPhone));
       if (r.deliveryType) setDeliveryType(r.deliveryType);
-      // 수령 날짜·시간 — 시간이 없으면 그날 영업 시작 시간(없으면 10시)
-      let timeGuessed = false;
-      if (r.pickupDate && /^\d{4}-\d{2}-\d{2}$/.test(r.pickupDate)) {
-        const [y, m, d] = r.pickupDate.split("-").map(Number);
-        let hh = 10, mm = 0;
-        if (r.pickupTime && /^\d{1,2}:\d{2}$/.test(r.pickupTime)) {
-          [hh, mm] = r.pickupTime.split(":").map(Number);
-        } else {
-          const open = businessHours[String(new Date(y, m - 1, d).getDay())]?.open;
-          if (open && /^\d{1,2}:\d{2}$/.test(open)) [hh, mm] = open.split(":").map(Number);
-          timeGuessed = true;
-        }
-        setSelectedDate(new Date(y, m - 1, d, hh, mm));
-      }
+      if (r.channel) setChannel(r.channel);
+      // 수령 날짜·시간 — 시간만 있으면 이미 고른 날짜(없으면 오늘)에, 날짜만 있으면 그날 영업 시작 시간으로
+      const pDate = r.pickupDate && /^\d{4}-\d{2}-\d{2}$/.test(r.pickupDate) ? r.pickupDate.split("-").map(Number) : null;
+      const pTime = r.pickupTime && /^\d{1,2}:\d{2}$/.test(r.pickupTime) ? r.pickupTime.split(":").map(Number) : null;
+      const note = applyDateTime(pDate ? { y: pDate[0], m: pDate[1], d: pDate[2] } : null, pTime ? { h: pTime[0], mi: pTime[1] } : null);
       if (r.recipientName) setRecipientName(r.recipientName);
       if (r.recipientPhone) setRecipientPhone(formatPhone(r.recipientPhone));
       if (r.address) setAddress(r.address);
@@ -444,7 +470,7 @@ export default function AddReservationModal({
         return [first, ...prev.slice(1)];
       });
       setAiFilled(true);
-      setAiTimeGuessed(timeGuessed);
+      setFillNote(note);
       setShowPaste(false);
       setPasteText("");
     } catch {
@@ -502,18 +528,18 @@ export default function AddReservationModal({
     }
   };
 
+  // 새로 넣은 참고 사진 — 한꺼번에 올린다 (한 장씩 기다리지 않게). 순서는 넣은 순서 그대로, 실패한 사진은 뺀다
   const uploadRefImages = async (): Promise<string[]> => {
-    const uploaded: string[] = [];
-    for (const file of refImageFiles) {
-      const ext = file.name.split(".").pop();
-      const path = `${companyId}/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
-      const { error } = await supabase.storage.from("reservation-images").upload(path, file);
-      if (!error) {
-        const { data } = supabase.storage.from("reservation-images").getPublicUrl(path);
-        uploaded.push(data.publicUrl);
-      }
-    }
-    return [...refImageUrls, ...uploaded];
+    const uploaded = await Promise.all(
+      refImageFiles.map(async (file) => {
+        const ext = file.name.split(".").pop();
+        const path = `${companyId}/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
+        const { error } = await supabase.storage.from("reservation-images").upload(path, file);
+        if (error) return null;
+        return supabase.storage.from("reservation-images").getPublicUrl(path).data.publicUrl;
+      }),
+    );
+    return [...refImageUrls, ...uploaded.filter((u): u is string => !!u)];
   };
 
   const buildItemsPayload = () =>
@@ -726,10 +752,12 @@ export default function AddReservationModal({
                     setTimeout(() => applyNaver(text), 0);
                     return;
                   }
-                  // 그 외(카톡·톡톡·DM 답변)는 붙여 넣으면 바로 AI로 채운다 — 너무 짧으면(일부만 붙여 넣은 경우) 버튼으로만
+                  // 그 외 — 짧은 한 줄 메모(이름·연락처·시간)는 AI 없이 바로, 카톡·톡톡·DM 답변은 붙여 넣으면 바로 AI로 채운다
+                  // 너무 짧으면(일부만 붙여 넣은 경우) 버튼으로만
                   const target = e.currentTarget;
                   setTimeout(() => {
                     const full = target.value.slice(0, AI_MAX_TEXT);
+                    if (autoFill(full)) return;
                     if (full.trim().length >= AI_AUTO_MIN) fillWithAi(full);
                   }, 0);
                 }}
@@ -752,7 +780,7 @@ export default function AddReservationModal({
                 <div className="mt-2 space-y-1.5">
                   <button
                     type="button"
-                    onClick={() => fillWithAi()}
+                    onClick={() => { if (!autoFill(pasteText)) fillWithAi(); }}
                     disabled={aiLoading}
                     className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg bg-gold-500 text-white text-sm font-medium hover:bg-gold-600 disabled:opacity-80 disabled:cursor-wait transition-colors"
                   >
@@ -769,7 +797,7 @@ export default function AddReservationModal({
           {/* AI로 채운 뒤 — 확인 안내 */}
           {aiFilled && (
             <p className="mt-2 text-xs text-gold-600 bg-gold-500/10 rounded-lg px-3 py-2 break-keep">
-              자동으로 채운 내용이에요. 저장 전에 한 번 확인해 주세요.{aiTimeGuessed ? " 수령 시간이 없어 그날 영업 시작 시간으로 넣었어요." : ""}
+              자동으로 채운 내용이에요. 저장 전에 한 번 확인해 주세요.{fillNote ? ` ${fillNote}` : ""}
             </p>
           )}
         </div>
@@ -828,10 +856,10 @@ export default function AddReservationModal({
             </div>
             <div ref={channelFieldRef}>
               <label className={fieldErrors.includes("채널") ? "block text-xs text-red-500 mb-1" : fieldLabelCls}>채널 <span className="text-red-500">*</span></label>
-              <div className={`flex p-1 rounded-xl ${fieldErrors.includes("채널") ? "bg-red-50 border border-red-300" : "bg-gray-100"}`}>
+              <div className={`grid grid-cols-3 sm:grid-cols-6 gap-0.5 p-1 rounded-xl ${fieldErrors.includes("채널") ? "bg-red-50 border border-red-300" : "bg-gray-100"}`}>
                 {CHANNELS.map((c) => (
                   <button key={c} type="button" onClick={() => { setChannel(channel === c ? null : c); clearFieldError("채널"); }}
-                    className={`flex-1 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                    className={`py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
                       channel === c ? "bg-gold-500 text-white shadow-sm" : "text-gray-400 hover:text-gray-500"
                     }`}>
                     {c}

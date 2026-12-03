@@ -1,4 +1,5 @@
 import { blockIfInactive } from "@/lib/requireActiveCompany";
+import { getAuthUser } from "@/lib/supabase/authUser";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 // 처리되면(예약 추가·취소·이미 있음) 보관함에서 내리고, 또 못 읽으면 사유만 새로 적는다
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getAuthUser(supabase);
   if (!user) return NextResponse.json({ error: "로그인이 필요해요." }, { status: 401 });
   const { id } = ((await request.json().catch(() => null)) ?? {}) as { id?: string };
   if (!id) return NextResponse.json({ error: "메일이 없어요." }, { status: 400 });

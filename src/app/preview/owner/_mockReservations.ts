@@ -7,6 +7,9 @@
 import type { Product } from "@/types";
 import type { Reservation, ReservationItem } from "@/app/[slug]/admin/dashboard/reservations/types";
 
+/** 예시 예약의 주문 경로 — Flo.Aide가 가장 많고 카카오·네이버·인스타·당근·워크인이 섞이게 */
+const MOCK_CHANNELS = ["Flo.Aide", "Flo.Aide", "카카오", "네이버", "Flo.Aide", "인스타", "카카오", "당근", "워크인"];
+
 /** 미리보기의 오늘 (고정) */
 export const PREVIEW_TODAY_STR = "2026-11-10";
 export const PREVIEW_TODAY = new Date(2026, 10, 10);
@@ -217,7 +220,8 @@ function makeMonth(year: number, month: number, todayStr: string): Reservation[]
       relationship: "",
       mood: consult ? (findMockProduct(items[0].product_id)?.mood ?? "") : "",
       budget: consult ? pick(BUDGETS) : "",
-      channel: null,
+      // 주문 경로 — 예약 목록 채널 로고가 보이게 골고루 (난수 순서를 바꾸지 않게 번호로 고른다)
+      channel: MOCK_CHANNELS[(i * 5 + month) % MOCK_CHANNELS.length],
       delivery_type: delivery ? "배송" : "픽업",
       delivery_fee: deliveryFee,
       admin_memo: null,

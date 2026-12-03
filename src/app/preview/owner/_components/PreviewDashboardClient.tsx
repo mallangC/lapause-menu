@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import DashboardSideNav, { NAV_ICONS } from "@/components/admin/DashboardSideNav";
 import { generateThemeVars, DEFAULT_THEME_BG, DEFAULT_THEME_ACCENT } from "@/lib/theme";
 import PreviewDashboardOverview from "./PreviewDashboardOverview";
 import { MOCK_COMPANY_NAME, MOCK_SETTINGS } from "../_mock";
@@ -216,68 +217,18 @@ export default function PreviewDashboardClient() {
       <div className="flex flex-1 max-w-6xl w-full mx-auto px-4 py-6 gap-6">
         {/* 데스크탑 사이드 탭 */}
         {/* 데스크탑 사이드 메뉴 — 흰 패널로 감싸 회색 바탕과 구분 (오른쪽 콘텐츠 카드와 같은 모양) */}
-        <nav className="hidden md:block w-48 shrink-0 self-start">
-          <ul className="space-y-1 bg-white rounded-2xl p-2">
-            {mainTabs.map((tab) => (
-              <li
-                key={tab.key}
-                className={`overflow-hidden transition-all duration-300 ${tab.statsOnly && !consultEnabled ? "max-h-0 opacity-0" : "max-h-12 opacity-100"}`}
-              >
-                <button
-                  data-coach={`own-tab-${tab.key}`}
-                  onClick={() => selectTab(tab.key)}
-                  className={`w-full text-left px-4 py-2.5 rounded-lg text-sm transition-colors ${
-                    activeTab === tab.key ? "bg-gold-500 text-white font-medium" : "text-gray-700 hover:bg-gray-100"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              </li>
-            ))}
-            {/* 설정 드롭다운 */}
-            <li>
-              <button
-                onClick={() => (SETTINGS_CLOSED ? showSettingsNotice() : setShowSettingsDropdown((v) => !v))}
-                className={`w-full text-left px-4 py-2.5 rounded-lg text-sm transition-colors flex items-center justify-between ${
-                  isSettingsTab ? "bg-gold-500 text-white font-medium" : "text-gray-700 hover:bg-gray-100"
-                }`}
-              >
-                설정
-                <svg className={`w-3.5 h-3.5 transition-transform ${showSettingsDropdown || isSettingsTab ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
-                </svg>
-              </button>
-              <div className={`overflow-hidden transition-all duration-300 ${showSettingsDropdown || isSettingsTab ? "max-h-80" : "max-h-0"}`}>
-                <ul className="mt-1 space-y-0.5 pl-2">
-                  {settingsTabs.map((tab) => (
-                    <li key={tab.key}>
-                      <button
-                        data-coach={`own-tab-${tab.key}`}
-                        onClick={() => selectTab(tab.key)}
-                        className={`w-full text-left px-4 py-2 rounded-lg text-sm transition-colors ${
-                          activeTab === tab.key ? "bg-gold-500/10 text-gold-600 font-medium" : "text-gray-500 hover:bg-gray-100 hover:text-gray-700"
-                        }`}
-                      >
-                        {tab.label}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </li>
-            {/* 미리보기 — 사용법은 이동 대신 안내만, 공지사항은 뺀다 */}
-            <li>
-              <button
-                type="button"
-                onClick={showGuideNotice}
-                className="w-full flex items-center justify-between px-4 py-2.5 rounded-lg text-sm text-gray-400 hover:text-gray-700 hover:bg-gray-50 transition-colors"
-              >
-                사용법
-                <span className="text-sm font-semibold">→</span>
-              </button>
-            </li>
-          </ul>
-        </nav>
+        <DashboardSideNav
+          mainTabs={mainTabs.map((t) => ({ ...t, hidden: t.statsOnly && !consultEnabled }))}
+          settingsTabs={settingsTabs}
+          activeTab={activeTab}
+          onSelect={selectTab}
+          settingsOpen={showSettingsDropdown}
+          onSettingsOpenChange={setShowSettingsDropdown}
+          beforeSettingsOpen={() => { if (SETTINGS_CLOSED) { showSettingsNotice(); return false; } return true; }}
+          // 미리보기 — 사용법은 이동 대신 안내만, 공지사항은 뺀다
+          links={[{ label: "사용법", onClick: showGuideNotice, icon: NAV_ICONS.guide }]}
+          coachAttr
+        />
 
         <main className="flex-1 min-w-0 pb-24">
           {activeTab === "dashboard" && (

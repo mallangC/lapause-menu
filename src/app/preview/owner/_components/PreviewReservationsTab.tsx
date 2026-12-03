@@ -3,7 +3,9 @@
 import React, { useState, useEffect, useRef, Dispatch, SetStateAction } from "react";
 import { canDeleteReservation, DELETE_BLOCKED_MESSAGE } from "@/app/[slug]/admin/dashboard/reservations/types";
 import type { Reservation, SortKey } from "@/app/[slug]/admin/dashboard/reservations/types";
-import { STATUS_ROW_BG, STATUS_LEGEND, PAGE_SIZE } from "@/app/[slug]/admin/dashboard/reservations/constants";
+import { STATUS_ROW_BG, STATUS_LEGEND, PAGE_SIZE, WEEKDAYS as WEEKDAY_NAMES } from "@/app/[slug]/admin/dashboard/reservations/constants";
+import WeekStrip from "@/app/[slug]/admin/dashboard/reservations/WeekStrip";
+import ChannelLogo from "@/app/[slug]/admin/dashboard/reservations/ChannelLogo";
 import { formatDateHeader, formatTimeOnly } from "@/app/[slug]/admin/dashboard/reservations/utils";
 import Pagination from "@/components/admin/Pagination";
 import PreviewReservationDetail from "./PreviewReservationDetail";
@@ -54,8 +56,17 @@ function SwipeableReservationCard({
 
   return (
     <div className="relative overflow-hidden">
-      {/* 액션 버튼 — 카드 뒤에 위치, 스와이프 시 드러남 */}
-      <div className="absolute inset-y-0 right-0 flex items-stretch" style={{ width: ACTION_WIDTH }}>
+      {/* 액션 버튼 — 카드 뒤에 위치, 스와이프 시 드러남
+          밀지 않을 땐 숨긴다 — 아이폰 사파리가 움직이는 카드 가장자리를 반투명하게 그려 뒤의 빨강·파랑이 1px 비쳐 보여서.
+          닫힐 땐 카드가 돌아오는 0.2초 뒤에 숨겨 빈칸이 보이지 않게 */}
+      <div
+        className="absolute inset-y-0 right-0 flex items-stretch"
+        style={{
+          width: ACTION_WIDTH,
+          visibility: offset === 0 ? "hidden" : "visible",
+          transition: `visibility 0s linear ${offset === 0 ? "0.2s" : "0s"}`,
+        }}
+      >
         <button
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => { e.stopPropagation(); setOffset(0); liveOffset.current = 0; onEdit(); }}
@@ -116,10 +127,22 @@ export default function PreviewReservationsTab({ allReservations, setAllReservat
   const [viewMonth, setViewMonth] = useState(() => PREVIEW_TODAY.getMonth() + 1);
   const [showPast, setShowPast] = useState(() => !!initialStatusFilter);
   const [statusFilter, setStatusFilter] = useState<string | undefined>(initialStatusFilter);
+  // 7일 날짜 줄에서 고른 날짜 — 고르면 목록이 그날만
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [itemStatusPopover, setItemStatusPopover] = useState<{ reservationId: string; itemIdx: number; x: number; y: number } | null>(null);
   const messageCardPrice = MOCK_MESSAGE_CARD_PRICE;
   const shoppingBagPrice = MOCK_SHOPPING_BAG_PRICE;
   const preservativePrice = 0;
+  // 예약 목록 추가 옵션 칸 — 판매 설정에서 활성화한 옵션만 (실제 화면과 같다). 미리보기 매장은 쇼핑백·메시지카드 활성화, 수명연장제 비활성화
+  const optionCols = ([
+    { key: "shopping_bag", label: "쇼핑백", on: true },
+    { key: "message_card", label: "메시지카드", on: true },
+    { key: "preservative", label: "수명연장제", on: false },
+  ] as const).filter((c) => c.on);
+  const optionBadge = (val?: string | null) =>
+    val && val !== "없음" ? (
+      <span className={`text-xs font-medium px-2 py-0.5 rounded-full whitespace-nowrap ${val === "추가" ? "border border-green-500 text-green-600" : "border border-purple-400 text-purple-500"}`}>{val}</span>
+    ) : <span className="text-xs text-gray-300">없음</span>;
 
   // ── 예약자 검색 (이름·전화번호, 전체 기간) ──
   // 돋보기를 누르면 입력칸이 펼쳐지고, 검색 결과는 allReservations에 합쳐 넣어 수정·삭제·상태 변경이 그대로 동작하게 한다.
@@ -252,6 +275,7 @@ export default function PreviewReservationsTab({ allReservations, setAllReservat
       setSearchIds(null);
       setViewYear(PREVIEW_TODAY.getFullYear());
       setViewMonth(PREVIEW_TODAY.getMonth() + 1);
+      setSelectedDate(null);
     };
     window.addEventListener(RV_RESET_EVENT, onReset);
     window.addEventListener(RV_OPEN_EVENT, onOpen);
@@ -279,6 +303,26 @@ export default function PreviewReservationsTab({ allReservations, setAllReservat
     취소: "bg-gray-300",
   };
 
+  /** 날짜 줄에서 날짜를 고르면 — 그 날이 든 달로 옮겨 그날만 보여 준다 */
+  const selectCalendarDate = (date: string | null) => {
+    setSelectedDate(date);
+    setPage(1);
+    if (!date) return;
+    const [y, mo] = date.split("-").map(Number);
+    if (y !== viewYear || mo !== viewMonth) {
+      setViewYear(y);
+      setViewMonth(mo);
+    }
+  };
+  /** '오늘' — 보고 있는 달을 이번 달로 (다른 달을 볼 때만 달 옆에 보인다) */
+  const goCalendarToday = () => {
+    setSelectedDate(null);
+    setShowPast(false);
+    setPage(1);
+    setViewYear(PREVIEW_TODAY.getFullYear());
+    setViewMonth(PREVIEW_TODAY.getMonth() + 1);
+  };
+
   // 클라이언트 사이드 정렬 / 페이지네이션
   // 미리보기의 오늘은 2026-11-10 고정
   const today = "2026-11-10";
@@ -294,6 +338,8 @@ export default function PreviewReservationsTab({ allReservations, setAllReservat
   const filtered = allReservations.filter((r) => {
     if (searchActive) return searchIdSet.has(r.id) && (!statusFilter || r.status === statusFilter);
     if (upcomingMode) return r.status === statusFilter && r.desired_date >= today;
+    // 날짜 줄에서 고른 날 — 그날 예약은 다 보여 준다
+    if (selectedDate) return r.desired_date === selectedDate && (!statusFilter || r.status === statusFilter);
     if (!r.desired_date.startsWith(monthPrefix)) return false;
     if (isCurrentMonth && !showPast && r.desired_date < today) return false;
     if (statusFilter && r.status !== statusFilter) return false;
@@ -478,6 +524,10 @@ export default function PreviewReservationsTab({ allReservations, setAllReservat
         </div>
 
         <div className="bg-white -mx-4 md:mx-0 py-4 px-4 md:rounded-2xl md:px-5 space-y-4">
+        {/* 오늘부터 7일 — 날짜를 누르면 아래 목록이 그날만. 검색·'오늘 이후 전체' 필터 중에는 숨김 */}
+        {!searchActive && !upcomingMode && (
+          <WeekStrip today={today} rows={allReservations} selected={selectedDate} onSelect={selectCalendarDate} />
+        )}
         {/* 상태 필터 배지 */}
         {statusFilter && (
           <div className="flex items-center gap-2">
@@ -516,6 +566,7 @@ export default function PreviewReservationsTab({ allReservations, setAllReservat
                     const d = new Date(viewYear, viewMonth - 2);
                     setViewYear(d.getFullYear()); setViewMonth(d.getMonth() + 1);
                     setShowPast(false); setPage(1);
+                    setSelectedDate(null);
                   }}
                   className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-gray-100 text-gray-500 transition-colors text-base"
                 >‹</button>
@@ -528,13 +579,22 @@ export default function PreviewReservationsTab({ allReservations, setAllReservat
                     const d = new Date(viewYear, viewMonth);
                     setViewYear(d.getFullYear()); setViewMonth(d.getMonth() + 1);
                     setShowPast(false); setPage(1);
+                    setSelectedDate(null);
                   }}
                   className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-gray-100 text-gray-500 transition-colors text-base"
                 >›</button>
                 {/* 건수 + 지난 예약 보기 */}
                 <div className="flex items-center gap-2 ml-2">
                   <span className="text-xs text-gray-400">({total}건)</span>
-                  {isCurrentMonth && (
+                  {!isCurrentMonth && (
+                    <button
+                      onClick={goCalendarToday}
+                      className="text-xs px-3 py-1.5 rounded-lg border border-gray-200 text-gray-500 hover:border-gray-400 hover:text-gray-700 transition-colors whitespace-nowrap"
+                    >
+                      오늘
+                    </button>
+                  )}
+                  {isCurrentMonth && !selectedDate && (
                     <button
                       onClick={() => { setShowPast((p) => !p); setPage(1); }}
                       className={`text-xs px-3 py-1.5 rounded-lg border transition-colors whitespace-nowrap ${showPast ? "border-gray-400 text-gray-600 bg-gray-50" : "border-gray-200 text-gray-400 hover:border-gray-400 hover:text-gray-600"}`}
@@ -625,11 +685,31 @@ export default function PreviewReservationsTab({ allReservations, setAllReservat
           </div>
         </div>
 
+        {/* 날짜 줄에서 고른 날 — 목록이 그날만 */}
+        {!searchActive && !upcomingMode && (
+          <div className="space-y-2">
+            {selectedDate && (
+              <div className="flex items-center gap-2 text-xs">
+                <span className="font-medium text-gray-700">
+                  {Number(selectedDate.slice(5, 7))}월 {Number(selectedDate.slice(8, 10))}일 ({WEEKDAY_NAMES[new Date(`${selectedDate}T00:00:00`).getDay()]}) 예약만 보는 중
+                </span>
+                <button
+                  type="button"
+                  onClick={() => selectCalendarDate(null)}
+                  className="px-2.5 py-1 rounded-lg border border-gray-200 text-gray-500 hover:border-gray-400 hover:text-gray-700 transition-colors"
+                >
+                  {viewMonth}월 전체 보기
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
         {loading ? (
           <div className="py-16 text-center text-gray-400 text-sm">불러오는 중...</div>
         ) : total === 0 ? (
           <div className="py-16 text-center text-gray-400 text-sm">
-            {searchActive ? "검색된 예약이 없습니다." : "접수된 예약이 없습니다."}
+            {searchActive ? "검색된 예약이 없습니다." : selectedDate ? "이날 예약이 없습니다." : "접수된 예약이 없습니다."}
           </div>
         ) : (
           <>
@@ -661,7 +741,7 @@ export default function PreviewReservationsTab({ allReservations, setAllReservat
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className={`text-sm font-semibold ${isCancelled ? "text-gray-400" : "text-gray-900"}`}>{r.naver_unchecked && <span title={r.status === "취소" ? "확인하지 않은 네이버 취소" : "확인하지 않은 네이버 예약"} className="inline-block w-2 h-2 rounded-full bg-red-500 mr-1.5 align-middle" />}{r.orderer_name}</span>
+                      <span className={`text-sm font-semibold ${isCancelled ? "text-gray-400" : "text-gray-900"}`}>{r.naver_unchecked && <span title={r.status === "취소" ? "확인하지 않은 네이버 취소" : "확인하지 않은 네이버 예약"} className="inline-block w-2 h-2 rounded-full bg-red-500 mr-1.5 align-middle" />}<ChannelLogo channel={r.channel} muted={r.status === "취소"} className="mr-1.5" />{r.orderer_name}</span>
                       <span className="text-xs text-gray-400 truncate max-w-[150px]">{productSummary}</span>
                     </div>
                     <div className="flex items-center justify-between mt-1.5">
@@ -701,8 +781,10 @@ export default function PreviewReservationsTab({ allReservations, setAllReservat
                   <th className="pb-2 pr-3 font-medium text-gray-400 whitespace-nowrap">예약자</th>
                   <th className="pb-2 pr-3 font-medium text-gray-400 whitespace-nowrap">수령방법</th>
                   <th className="pb-2 pr-3 font-medium text-gray-400">상품명</th>
-                  <th className="pb-2 pr-3 font-medium text-gray-400 whitespace-nowrap">쇼핑백</th>
-                  <th className="pb-2 pr-3 font-medium text-gray-400 whitespace-nowrap">메시지카드</th>
+                  {/* 추가 옵션 — 판매 설정에서 활성화한 것만 칸으로 */}
+                  {optionCols.map((c) => (
+                    <th key={c.key} className="pb-2 pr-3 font-medium text-gray-400 whitespace-nowrap">{c.label}</th>
+                  ))}
                   <th className="pb-2 font-medium text-gray-400 w-6" />
                 </tr>
               </thead>
@@ -735,6 +817,8 @@ export default function PreviewReservationsTab({ allReservations, setAllReservat
                           {time || "—"}
                         </td>
                         <td className="py-3 pr-3 whitespace-nowrap text-center">
+                          {/* 어디서 주문했는지 — 채널 로고 (이름 없는 줄은 이름 칸 안에서) */}
+                          {r.customer_profile_id && <ChannelLogo channel={r.channel} muted={r.status === "취소"} className="mr-1.5" />}
                           {r.customer_profile_id ? (
                             <button
                               type="button"
@@ -749,7 +833,7 @@ export default function PreviewReservationsTab({ allReservations, setAllReservat
                               {r.orderer_name}
                             </button>
                           ) : (
-                            <span className="font-medium text-gray-800">{r.naver_unchecked && <span title={r.status === "취소" ? "확인하지 않은 네이버 취소" : "확인하지 않은 네이버 예약"} className="inline-block w-2 h-2 rounded-full bg-red-500 mr-1.5 align-middle" />}{r.orderer_name}</span>
+                            <span className="font-medium text-gray-800">{r.naver_unchecked && <span title={r.status === "취소" ? "확인하지 않은 네이버 취소" : "확인하지 않은 네이버 예약"} className="inline-block w-2 h-2 rounded-full bg-red-500 mr-1.5 align-middle" />}<ChannelLogo channel={r.channel} muted={r.status === "취소"} className="mr-1.5" />{r.orderer_name}</span>
                           )}
                         </td>
                         <td className="py-3 pr-3 whitespace-nowrap text-center">
@@ -763,30 +847,16 @@ export default function PreviewReservationsTab({ allReservations, setAllReservat
                             <td className="py-3 pr-3 text-center">
                               <span className="text-xs text-gray-400">{r.items.length}개 상품</span>
                             </td>
-                            <td className="py-3 pr-3 text-center" />
-                            <td className="py-3 pr-3 text-center" />
+                            {optionCols.map((c) => <td key={c.key} className="py-3 pr-3 text-center" />)}
                           </>
                         ) : (
                           <>
                             <td className="py-3 pr-3 text-gray-600 max-w-40 truncate text-center text-sm">
                               {r.items?.[0]?.name || r.items?.[0]?.type || "—"}
                             </td>
-                            <td className="py-3 pr-3 text-center">
-                              {(() => {
-                                const val = r.items?.[0]?.shopping_bag;
-                                return val && val !== "없음" ? (
-                                  <span className={`text-xs font-medium px-2 py-0.5 rounded-full whitespace-nowrap ${val === "추가" ? "border border-green-500 text-green-600" : "border border-purple-400 text-purple-500"}`}>{val}</span>
-                                ) : <span className="text-xs text-gray-300">없음</span>;
-                              })()}
-                            </td>
-                            <td className="py-3 pr-3 text-center">
-                              {(() => {
-                                const val = r.items?.[0]?.message_card;
-                                return val && val !== "없음" ? (
-                                  <span className={`text-xs font-medium px-2 py-0.5 rounded-full whitespace-nowrap ${val === "추가" ? "border border-green-500 text-green-600" : "border border-purple-400 text-purple-500"}`}>{val}</span>
-                                ) : <span className="text-xs text-gray-300">없음</span>;
-                              })()}
-                            </td>
+                            {optionCols.map((c) => (
+                              <td key={c.key} className="py-3 pr-3 text-center">{optionBadge(r.items?.[0]?.[c.key])}</td>
+                            ))}
                           </>
                         )}
                         <td className="py-3 text-center">
@@ -819,20 +889,9 @@ export default function PreviewReservationsTab({ allReservations, setAllReservat
                                 {item.name || item.type || "—"}
                               </span>
                             </td>
-                            <td className="py-2 pr-3 text-center">
-                              {item.shopping_bag !== "없음" ? (
-                                <span className={`text-xs font-medium px-2 py-0.5 rounded-full whitespace-nowrap ${item.shopping_bag === "추가" ? "border border-green-500 text-green-600" : "border border-purple-400 text-purple-500"}`}>
-                                  {item.shopping_bag}
-                                </span>
-                              ) : <span className="text-xs text-gray-300">없음</span>}
-                            </td>
-                            <td className="py-2 pr-3 text-center">
-                              {item.message_card !== "없음" ? (
-                                <span className={`text-xs font-medium px-2 py-0.5 rounded-full whitespace-nowrap ${item.message_card === "추가" ? "border border-green-500 text-green-600" : "border border-purple-400 text-purple-500"}`}>
-                                  {item.message_card}
-                                </span>
-                              ) : <span className="text-xs text-gray-300">없음</span>}
-                            </td>
+                            {optionCols.map((c) => (
+                              <td key={c.key} className="py-2 pr-3 text-center">{optionBadge(item[c.key])}</td>
+                            ))}
                             <td className="py-2" />
                           </tr>
                         );
@@ -840,7 +899,7 @@ export default function PreviewReservationsTab({ allReservations, setAllReservat
 
                       {expanded && (
                         <tr className="bg-gray-50/80">
-                          <td colSpan={8} className="px-4 pb-4 pt-3 border-b border-gray-100">
+                          <td colSpan={6 + optionCols.length} className="px-4 pb-4 pt-3 border-b border-gray-100">
                             <PreviewReservationDetail
                               key={r.id}
                               r={r}

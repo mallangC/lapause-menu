@@ -69,13 +69,14 @@ interface Props {
 
 // 결제 경로 색 — 경로마다 서로 다른 계열 (비슷한 색끼리 헷갈리지 않게)
 const ORDER_TYPE_COLORS: Record<string, string> = {
-  장바구니: "#3b82f6",              // 파랑
-  "상품 상세": "#a855f7",           // 보라
-  "추천 주문": "#f97316",           // 주황
-  "사장님 스타일": "#ec4899",       // 분홍
-  "사진 주문": "#14b8a6",           // 청록
-  "첫 화면 사진": "#facc15",        // 노랑
-  링크결제: "#65a30d",              // 올리브 초록
+  // 경로 이름(ORDER_PATH_LABEL)을 바꿔도 색이 빠지지 않게 키로 잇는다
+  [ORDER_PATH_LABEL.cart]: "#3b82f6",           // 파랑
+  [ORDER_PATH_LABEL.product_detail]: "#a855f7", // 보라
+  [ORDER_PATH_LABEL.recommend]: "#f97316",      // 주황
+  [ORDER_PATH_LABEL.owner_style]: "#ec4899",    // 분홍
+  [ORDER_PATH_LABEL.photo_request]: "#14b8a6",  // 청록
+  [ORDER_PATH_LABEL.intro_photo]: "#facc15",    // 노랑
+  [ORDER_PATH_LABEL.pay_link]: "#65a30d",       // 올리브 초록
   "맞춤주문(경로 없음)": "#9ca3af", // 회색 (예전 데이터)
 };
 const PIE_COLORS = ["#c9a96e", "#60a5fa", "#34d399", "#a87c4a"];
@@ -249,10 +250,10 @@ export default function OperatorDashboardClient({ companies, reservations, produ
     return { total: target.length, rows: [...rows.values()] };
   }, [companies]);
 
-  // 결제 경로별 비율 — 세부 경로(order_path)로: 장바구니 · 상품 상세 · 추천 주문 · 사장님 스타일 · 사진 주문 · 링크결제
+  // 결제 경로별 비율 — 세부 경로(order_path)로: 장바구니 · 메뉴 바로 주문 · 대화 추천 · 사장님께 맡기기 · 손님 사진 주문 · 인사 사진 주문 · 링크결제
   // (order_type이 없는 건 = 관리자가 직접 추가한 예약 등, 이 통계 대상이 아님 · 세부 경로가 없던 예전 건은 큰 분류로)
   const orderTypeData = useMemo(() => {
-    const FALLBACK: Record<string, string> = { product: "장바구니", consult: "맞춤주문(경로 없음)", link: "링크결제" };
+    const FALLBACK: Record<string, string> = { product: ORDER_PATH_LABEL.cart, consult: "맞춤주문(경로 없음)", link: ORDER_PATH_LABEL.pay_link };
     const map: Record<string, number> = {};
     for (const r of cardReservations) {
       if (!r.order_type || !FALLBACK[r.order_type]) continue;

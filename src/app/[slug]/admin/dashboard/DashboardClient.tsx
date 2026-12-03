@@ -7,6 +7,7 @@ import { hasUnsaved } from "@/components/admin/useDirty";
 import { useState, useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
+import DashboardSideNav, { NAV_ICONS } from "@/components/admin/DashboardSideNav";
 import { Product, ProductInput, ProductStatus } from "@/types";
 import { Reservation } from "./reservations/types";
 import type { CompanySettings } from "./companySettings";
@@ -35,6 +36,15 @@ const TABS: Tab[] = ["dashboard", "reservations", "products", "stats", "settleme
 /** 아래에 저장 줄이 붙는 설정 탭 */
 const SAVE_BAR_TABS: Tab[] = ["company", "ordersettings", "business", "reservation", "settings"];
 // 주소의 ?tab= 값을 탭으로 — 없거나 모르는 값이면 대시보드
+/** 탭이 보일 때만 따라가는 새로고침 번호 — 안 보이는 동안 바뀐 건 탭을 열 때 한 번에 반영 */
+function useShownKey(key: number, shown: boolean) {
+  const [seen, setSeen] = useState(key);
+  useEffect(() => {
+    if (shown && seen !== key) setSeen(key);
+  }, [shown, key, seen]);
+  return seen;
+}
+
 const toTab = (v: string | null): Tab => (v && (TABS as string[]).includes(v) ? (v as Tab) : "dashboard");
 
 interface Props {
@@ -106,6 +116,13 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
   const handleSettingsSaved = (patch: CompanySettings) => setCompanySettings((prev) => ({ ...prev, ...patch }));
   // 예약이 바뀔 때만 증가 — 대시보드 요약·통계·정산 탭이 이 값이 바뀔 때만 다시 불러온다
   const [reservationsVersion, setReservationsVersion] = useState(0);
+  // 예약이 바뀌었다는 표시 — 저장 직후 새로고침·실시간 알림처럼 잇따라 오는 신호는 한 번으로 묶는다 (0.8초)
+  // (예전에는 저장 한 번에 두 번씩 올라 열어 둔 탭들이 두 번씩 다시 불러왔다)
+  const versionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bumpReservationsVersion = () => {
+    if (versionTimer.current) clearTimeout(versionTimer.current);
+    versionTimer.current = setTimeout(() => setReservationsVersion((v) => v + 1), 800);
+  };
   const tabScrollRef = useRef<HTMLDivElement>(null);
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [showSettingsDropdown, setShowSettingsDropdown] = useState(false);
@@ -179,6 +196,8 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
   const [liveToast, setLiveToast] = useState<string | null>(null);
   // 확인하지 않은 네이버 예약 (메일로 자동으로 들어온 새 예약·취소) — 열어 볼 때까지 예약 관리 탭에 빨간 숫자·목록 위 안내
   const [naverUnchecked, setNaverUnchecked] = useState<Reservation[]>([]);
+  const naverUncheckedIds = useRef(new Set<string>());
+  naverUncheckedIds.current = new Set(naverUnchecked.map((r) => r.id));
   const loadNaverUnchecked = () =>
     supabase
       .from("reservations")
@@ -234,9 +253,11 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
               return has ? prev.map((r) => (r.id === row.id ? { ...r, ...row } : r)) : [row, ...prev];
             });
           }
-          setReservationsVersion((v) => v + 1);
-          // 확인 필요 목록도 새로
-          loadNaverUnchecked();
+          bumpReservationsVersion();
+          // 확인 필요 목록 — 네이버 예약이 바뀌었거나 목록에 있던 예약일 때만 다시 (다른 예약 변경마다 조회하지 않게)
+          const changed = (payload.new ?? null) as { id?: string; naver_booking_id?: string | null; naver_unchecked?: boolean | null } | null;
+          const changedId = changed?.id ?? (payload.old as { id?: string } | null)?.id;
+          if (changed?.naver_booking_id || changed?.naver_unchecked || (changedId && naverUncheckedIds.current.has(changedId))) loadNaverUnchecked();
 
           // 알림 — 손님이 낸 주문·네이버 메일 예약만 (사장님이 직접 추가·수정한 건 알리지 않는다)
           const row = payload.new as { orderer_name?: string; desired_date?: string; desired_time?: string | null; status?: string; order_type?: string | null; naver_booking_id?: string | null } | null;
@@ -321,6 +342,11 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
 
   // 보기 전용일 때 막으로 덮는 화면 — 내 정보·요금제(다시 구독)만 쓸 수 있다
   const locked = readOnly && activeTab !== "myinfo" && activeTab !== "plan";
+
+  // 열어 둔 탭 중 지금 안 보이는 탭은 예약이 바뀌어도 바로 다시 불러오지 않고, 그 탭을 열 때 한 번만 불러온다
+  const overviewRefreshKey = useShownKey(reservationsVersion, activeTab === "dashboard");
+  const statsRefreshKey = useShownKey(reservationsVersion, activeTab === "stats");
+  const settlementRefreshKey = useShownKey(reservationsVersion, activeTab === "settlement");
 
   const mainTabs: { key: Tab; label: string; statsOnly?: boolean }[] = [
     { key: "dashboard", label: "대시보드" },
@@ -489,75 +515,18 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
       {/* 저장 줄이 있는 설정 탭 — 모바일은 저장 줄이 화면 맨 끝 (푸터처럼, 아래 여백 없음) */}
       <div className={`flex flex-1 max-w-6xl w-full mx-auto px-4 pt-6 gap-6 ${SAVE_BAR_TABS.includes(activeTab) ? "pb-0 md:pb-6" : "pb-6"}`}>
         {/* 데스크탑 사이드 탭 — 흰 패널로 감싸 회색 바탕과 구분 (오른쪽 콘텐츠 카드와 같은 모양) */}
-        <nav className="hidden md:block w-48 shrink-0 self-start">
-          <ul className="space-y-1 bg-white rounded-2xl p-2">
-            {mainTabs.map((tab) => (
-              <li
-                key={tab.key}
-                className={`overflow-hidden transition-all duration-300 ${tab.statsOnly && !currentConsultEnabled ? "max-h-0 opacity-0" : "max-h-12 opacity-100"}`}
-              >
-                <button
-                  onClick={() => { goTab(tab.key); setShowForm(false); setEditingProduct(null); setDuplicatingProduct(null); setError(null); }}
-                  className={`w-full text-left px-4 py-2.5 rounded-lg text-sm transition-colors ${
-                    activeTab === tab.key ? "bg-gold-500 text-white font-medium" : "text-gray-700 hover:bg-gray-100"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              </li>
-            ))}
-            {/* 설정 드롭다운 */}
-            <li>
-              <button
-                onClick={() => setShowSettingsDropdown((v) => !v)}
-                className={`w-full text-left px-4 py-2.5 rounded-lg text-sm transition-colors flex items-center justify-between ${
-                  isSettingsTab ? "bg-gold-500 text-white font-medium" : "text-gray-700 hover:bg-gray-100"
-                }`}
-              >
-                설정
-                <svg className={`w-3.5 h-3.5 transition-transform ${showSettingsDropdown || isSettingsTab ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
-                </svg>
-              </button>
-              <div className={`overflow-hidden transition-all duration-300 ${showSettingsDropdown || isSettingsTab ? "max-h-80" : "max-h-0"}`}>
-                <ul className="mt-1 space-y-0.5 pl-2">
-                  {settingsTabs.map((tab) => (
-                    <li key={tab.key}>
-                      <button
-                        onClick={() => { goTab(tab.key); setShowForm(false); setEditingProduct(null); setDuplicatingProduct(null); setError(null); }}
-                        className={`w-full text-left px-4 py-2 rounded-lg text-sm transition-colors ${
-                          activeTab === tab.key ? "bg-gold-500/10 text-gold-600 font-medium" : "text-gray-500 hover:bg-gray-100 hover:text-gray-700"
-                        }`}
-                      >
-                        {tab.label}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </li>
-            <li>
-              <Link
-                href="/notice"
-                target="_blank"
-                className="flex items-center justify-between px-4 py-2.5 rounded-lg text-sm text-gray-400 hover:text-gray-700 hover:bg-gray-50 transition-colors"
-              >
-                사용법
-                <span className="text-sm font-semibold">→</span>
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/announcements"
-                target="_blank"
-                className="flex items-center justify-between px-4 py-2.5 rounded-lg text-sm text-gray-400 hover:text-gray-700 hover:bg-gray-50 transition-colors"
-              >
-                공지사항
-                <span className="text-sm font-semibold">→</span>
-              </Link>
-            </li>
-          </ul>
-        </nav>
+        <DashboardSideNav
+          mainTabs={mainTabs.map((t) => ({ ...t, hidden: t.statsOnly && !currentConsultEnabled }))}
+          settingsTabs={settingsTabs}
+          activeTab={activeTab}
+          onSelect={(key) => { goTab(key); setShowForm(false); setEditingProduct(null); setDuplicatingProduct(null); setError(null); }}
+          settingsOpen={showSettingsDropdown}
+          onSettingsOpenChange={setShowSettingsDropdown}
+          links={[
+            { label: "사용법", href: "/notice", icon: NAV_ICONS.guide },
+            { label: "공지사항", href: "/announcements", icon: NAV_ICONS.announcements },
+          ]}
+        />
 
         {/* 상품 100개 한도 초과 모달 */}
         {showLimitModal && (
@@ -621,7 +590,7 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
                 companyId={companyId}
                 settings={companySettings}
                 onSettingsSaved={handleSettingsSaved}
-                refreshKey={reservationsVersion}
+                refreshKey={overviewRefreshKey}
                 slug={slug}
                 plan={plan}
                 products={products}
@@ -640,9 +609,9 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
                 key={reservationStatusFilter ?? "all"}
                 companyId={companyId}
                 allReservations={allReservations}
-                setAllReservations={(update) => { setAllReservations(update); setReservationsVersion((v) => v + 1); }}
+                setAllReservations={(update) => { setAllReservations(update); bumpReservationsVersion(); }}
                 loading={reservationsLoading}
-                onRefresh={() => { fetchReservations(); setReservationsVersion((v) => v + 1); }}
+                onRefresh={() => { fetchReservations(); bumpReservationsVersion(); }}
                 settings={companySettings}
                 onCheckNaver={checkNaver}
                 openRequest={naverOpenRequest}
@@ -698,13 +667,13 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
 
           {visitedTabs.has("stats") && (
             <div className={activeTab === "stats" ? "" : "hidden"}>
-              <StatsTab companyId={companyId} refreshKey={reservationsVersion} />
+              <StatsTab companyId={companyId} refreshKey={statsRefreshKey} />
             </div>
           )}
 
           {visitedTabs.has("settlement") && (
             <div className={activeTab === "settlement" ? "" : "hidden"}>
-              <SettlementTab companyId={companyId} refreshKey={reservationsVersion} />
+              <SettlementTab companyId={companyId} refreshKey={settlementRefreshKey} />
             </div>
           )}
 

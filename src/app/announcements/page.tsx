@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getAuthUser } from "@/lib/supabase/authUser";
 import Link from "next/link";
 import Image from "next/image";
 import { createClient } from "@/lib/supabase/server";
@@ -7,7 +8,7 @@ import AnnouncementsBoardClient from "./AnnouncementsBoardClient";
 
 export default async function AnnouncementsPage() {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getAuthUser(supabase);
   if (!user) redirect("/login");
 
   const { data: profile } = await supabase

@@ -569,7 +569,7 @@ export function useOrderCheckout(props: OrderCheckoutProps) {
     deliveryDistance,
     lines,
     finalPrice,
-    // 이번 방문에서 기억해 둔 유입 출처 (?utm_source= / ?from=)
+    // 최근 7일 안에 기억해 둔 유입 출처 (?utm_source= / ?from=)
     source: readTrafficSource(slug),
   });
 

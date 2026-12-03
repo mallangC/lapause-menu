@@ -2,18 +2,28 @@
 
 export type OrderPath = "cart" | "product_detail" | "recommend" | "owner_style" | "photo_request" | "intro_photo" | "manual" | "pay_link";
 
+// 사장님이 이름만 보고 어떤 주문인지 알 수 있게 — 저장은 영문 키, 화면에 보이는 이름만 여기서 바꾼다
 export const ORDER_PATH_LABEL: Record<OrderPath, string> = {
   cart: "장바구니",
-  product_detail: "상품 상세",
-  // 추천받은 상품 중 골라서 한 주문 (첫 화면 대화의 추천, 예전 단계형 맞춤주문)
-  recommend: "추천 주문",
-  // 첫 화면 대화에서 상품 없이 한 주문
-  owner_style: "사장님 스타일",
-  photo_request: "사진 주문",
-  // 첫 화면 대화의 매장 작품 사진을 눌러 바로 한 주문
-  intro_photo: "첫 화면 사진",
+  product_detail: "메뉴 바로 주문",
+  recommend: "대화 추천",
+  owner_style: "사장님께 맡기기",
+  photo_request: "손님 사진 주문",
+  intro_photo: "인사 사진 주문",
   manual: "사장님 추가",
   pay_link: "링크결제",
+};
+
+/** 주문 경로 한 줄 설명 — 통계 탭·예약 상세의 (i) 말풍선 */
+export const ORDER_PATH_DESC: Record<OrderPath, string> = {
+  cart: "메뉴판에서 장바구니에 담아 결제",
+  product_detail: "메뉴판에서 상품을 눌러 장바구니 없이 바로 예약",
+  recommend: "첫 화면 대화에서 추천받은 상품을 골라 주문",
+  owner_style: "첫 화면 대화에서 상품 없이 예산만 정해 사장님께 맡긴 주문",
+  photo_request: "손님이 찾아본 사진을 보내 비슷하게 요청한 주문",
+  intro_photo: "첫 화면 인사와 함께 나오는 매장 상품 사진을 눌러 바로 주문",
+  manual: "사장님이 직접 넣은 예약 (AI 자동 입력 포함)",
+  pay_link: "사장님이 보낸 결제 링크로 손님이 결제",
 };
 
 /** 손님이 사이트에서 직접 한 주문 경로 (방문 대비 전환율 계산 대상) */
@@ -54,13 +64,29 @@ export function normalizeTrafficSource(raw: unknown): string | null {
 }
 
 // ── 브라우저 전용 ──
+// 같은 브라우저라면 새 탭·탭 닫고 다시 와도 7일 동안 기억 (localStorage)
+// 새 ?utm_source= 로 들어오면 마지막 값으로 바꾸고 7일을 다시 센다
 
 const sourceKey = (slug: string) => `flo_traffic_source_${slug}`;
+/** 유입 출처를 기억하는 기간 */
+const SOURCE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** 이번 방문(탭)에서 기억해 둔 유입 출처. 없으면 direct */
+/** 최근 7일 안에 기억해 둔 유입 출처. 없거나 지났으면 direct */
 export function readTrafficSource(slug: string): string {
   try {
-    return sessionStorage.getItem(sourceKey(slug)) ?? "direct";
+    const raw = localStorage.getItem(sourceKey(slug));
+    if (raw) {
+      const { source, at } = JSON.parse(raw) as { source?: unknown; at?: unknown };
+      const v = normalizeTrafficSource(source);
+      if (v && typeof at === "number" && Date.now() - at < SOURCE_TTL_MS) return v;
+      localStorage.removeItem(sourceKey(slug));
+    }
+  } catch {
+    // 저장소를 쓸 수 없거나 값이 깨졌으면 아래로
+  }
+  // 예전 방식(탭 단위 sessionStorage)으로 기억해 둔 값 — 바뀌기 전에 열어 둔 탭
+  try {
+    return normalizeTrafficSource(sessionStorage.getItem(sourceKey(slug))) ?? "direct";
   } catch {
     return "direct";
   }
@@ -68,7 +94,7 @@ export function readTrafficSource(slug: string): string {
 
 export function saveTrafficSource(slug: string, source: string) {
   try {
-    sessionStorage.setItem(sourceKey(slug), source);
+    localStorage.setItem(sourceKey(slug), JSON.stringify({ source, at: Date.now() }));
   } catch {
     // 저장소를 쓸 수 없는 환경(사파리 개인정보 보호 모드 등)이면 출처 없이 진행
   }

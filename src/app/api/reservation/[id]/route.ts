@@ -1,4 +1,6 @@
-import { blockIfInactive } from "@/lib/requireActiveCompany";
+import { blockIfInactive, companyIsActive } from "@/lib/requireActiveCompany";
+import { getAuthUser } from "@/lib/supabase/authUser";
+import { SUBSCRIPTION_INACTIVE_CODE, SUBSCRIPTION_INACTIVE_MESSAGE } from "@/lib/subscriptionAccess";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { logReservationChange } from "@/lib/reservationLog";
@@ -9,39 +11,33 @@ const PROTECTED_FIELDS = new Set([
   "payment_id", "settlement_id", "paid_at", "order_type", "deleted_at", "status", "company_id", "id",
 ]);
 
-async function verifyOwnership(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string,
-  companyId: string
-) {
-  const { data: profile } = await supabase.from("profiles").select("role").eq("user_id", userId).single();
-  if (profile?.role === "operator") return true;
-  const { data: company } = await supabase
-    .from("companies").select("id").eq("id", companyId).eq("owner_id", userId).single();
-  if (!company) return false;
-  // 구독이 끝난 매장(보기 전용)은 사장님이 고칠 수 없다
-  return (await blockIfInactive(companyId)) ? "inactive" : true;
-}
-
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const body = await request.json();
   const supabase = await createClient();
 
-  const { data: { user } } = await supabase.auth.getUser();
+  // 저장이 느리지 않게 — 서로 기다릴 필요 없는 확인은 동시에 (확인 항목은 그대로, 순서만)
+  // ① 로그인 확인 · 요청 본문 · 예약(어느 매장인지)을 함께
+  const [user, body, { data: reservation }] = await Promise.all([
+    getAuthUser(supabase),
+    request.json(),
+    supabase.from("reservations").select("company_id, paid, final_price").eq("id", id).single(),
+  ]);
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  const { data: reservation } = await supabase
-    .from("reservations").select("company_id, paid, final_price").eq("id", id).single();
   if (!reservation) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const owned = await verifyOwnership(supabase, user.id, reservation.company_id);
-  if (owned === "inactive") return (await blockIfInactive(reservation.company_id))!;
-  if (!owned) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  // ② 운영자인지 · 내 매장인지 · 구독 중인지를 함께
+  const [{ data: profile }, { data: company }, active] = await Promise.all([
+    supabase.from("profiles").select("role").eq("user_id", user.id).single(),
+    supabase.from("companies").select("id").eq("id", reservation.company_id).eq("owner_id", user.id).maybeSingle(),
+    companyIsActive(reservation.company_id),
+  ]);
+  if (profile?.role !== "operator") {
+    if (!company) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    // 구독이 끝난 매장(보기 전용)은 사장님이 고칠 수 없다
+    if (!active) return NextResponse.json({ error: SUBSCRIPTION_INACTIVE_MESSAGE, code: SUBSCRIPTION_INACTIVE_CODE }, { status: 403 });
   }
 
   const update: Record<string, unknown> = {};
@@ -89,7 +85,7 @@ export async function DELETE(
   const supabase = await createClient();
 
   // 인증 확인
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getAuthUser(supabase);
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   // payment_id + company_id 조회

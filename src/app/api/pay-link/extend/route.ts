@@ -1,4 +1,5 @@
 import { blockIfInactive } from "@/lib/requireActiveCompany";
+import { getAuthUser } from "@/lib/supabase/authUser";
 import { NextRequest, NextResponse } from "next/server";
 import { PAY_LINK_BLOCKED_MESSAGE, payLinkAllowed } from "@/lib/payLinkAllowed";
 import { createClient } from "@/lib/supabase/server";
@@ -13,7 +14,7 @@ export async function POST(request: NextRequest) {
 
     const supabase = await createClient();
 
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getAuthUser(supabase);
     if (!user) {
       return NextResponse.json({ error: "인증이 필요합니다." }, { status: 401 });
     }

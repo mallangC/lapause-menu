@@ -12,7 +12,8 @@ export function InfoIcon({ active = false }: { active?: boolean }) {
 }
 
 // 제목 옆 작은 (i) — 누르면 설명 말풍선이 열리고, 바깥을 누르거나 다시 누르면 닫힌다
-export default function InfoTip({ label, children }: { label: string; children: React.ReactNode }) {
+// align="right" — 줄 오른쪽 끝에 둔 (i)는 말풍선을 왼쪽으로 펼쳐 화면 밖으로 잘리지 않게
+export default function InfoTip({ label, children, align = "left" }: { label: string; children: React.ReactNode; align?: "left" | "right" }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -32,7 +33,7 @@ export default function InfoTip({ label, children }: { label: string; children: 
       {open && (
         <span
           role="tooltip"
-          className="absolute -left-2 top-full mt-2 z-20 w-max max-w-[240px] rounded-xl bg-gray-900 text-white text-xs leading-relaxed px-3 py-2.5 shadow-lg"
+          className={`absolute ${align === "right" ? "-right-2" : "-left-2"} top-full mt-2 z-20 w-max max-w-[240px] rounded-xl bg-gray-900 text-white text-xs leading-relaxed px-3 py-2.5 shadow-lg`}
         >
           {children}
         </span>

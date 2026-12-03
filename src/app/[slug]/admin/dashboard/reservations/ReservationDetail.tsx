@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, createContext, useContext } from "react";
-import { ORDER_PATH_LABEL, trafficSourceLabel, type OrderPath } from "@/lib/trafficSource";
+import { ORDER_PATH_DESC, ORDER_PATH_LABEL, trafficSourceLabel, type OrderPath } from "@/lib/trafficSource";
 import { Reservation, canDeleteReservation } from "./types";
 import { STATUS_OPTIONS } from "./constants";
 import { formatDateHeader, formatDateTime, formatPhone, formatTimeOnly } from "./utils";
@@ -9,7 +9,7 @@ import CopyButton from "./CopyButton";
 import FinishedPhotos from "./FinishedPhotos";
 import { createClient } from "@/lib/supabase/client";
 import { Product } from "@/types";
-import { CONFIRM_NOTICE_ENABLED, CONFIRM_NOTICE_MAX } from "@/lib/confirmNotice";
+import { CONFIRM_NOTICE_MAX } from "@/lib/confirmNotice";
 import { FLOWER_COLOR_MAP } from "@/lib/constants";
 
 // 서버(api/reservation/[id]/status)의 ALLOWED_TRANSITIONS와 동일 — 허용 안 되는 전이는 요청 자체를 보내지 않는다.
@@ -245,7 +245,7 @@ export default function ReservationDetail({
       return;
     }
     // 확정 — 끝날 때까지 창을 열어 두고 '네' 버튼에 로딩 (확정이면 안내 사항도 함께)
-    const ok = await runUpdate(pendingStatus, undefined, pendingStatus === "준비중" && CONFIRM_NOTICE_ENABLED ? confirmNotice.trim() || undefined : undefined);
+    const ok = await runUpdate(pendingStatus, undefined, pendingStatus === "준비중" ? confirmNotice.trim() || undefined : undefined);
     setShowConfirmModal(false);
     if (ok) setConfirmNotice("");
   };
@@ -477,7 +477,7 @@ export default function ReservationDetail({
               </p>
             )}
             {/* 확정 — 손님 요청을 보며 안내 사항을 적으면 확정 알림톡에 함께 간다 (비우면 그 줄이 빠진다) */}
-            {pendingStatus === "준비중" && CONFIRM_NOTICE_ENABLED && (
+            {pendingStatus === "준비중" && (
               <div className="space-y-2">
                 {r.requests && (
                   <div>
@@ -928,7 +928,13 @@ export default function ReservationDetail({
             <SectionCard>
               <p className="text-sm font-medium text-gray-900">주문 정보</p>
               {r.channel && <Row label="채널">{r.channel}</Row>}
-              <Row label="주문 경로">{ORDER_PATH_LABEL[r.order_path as OrderPath] ?? "—"}</Row>
+              <Row label="주문 경로">
+                {ORDER_PATH_LABEL[r.order_path as OrderPath] ?? "—"}
+                {/* 이름만으로 어떤 주문인지 헷갈리지 않게 — 그 경로의 한 줄 설명 */}
+                {ORDER_PATH_DESC[r.order_path as OrderPath] && (
+                  <span className="block text-xs text-gray-400 mt-0.5">{ORDER_PATH_DESC[r.order_path as OrderPath]}</span>
+                )}
+              </Row>
               {/* 유입 — 손님이 직접 한 주문만 (사장님 추가·링크결제는 유입이 없어 줄을 뺀다) */}
               {r.order_path !== "manual" && r.order_path !== "pay_link" && <Row label="유입">{trafficSourceLabel(r.traffic_source)}</Row>}
               {r.created_at && <Row label="접수">{formatDateTime(r.created_at)}</Row>}
@@ -1077,7 +1083,8 @@ export default function ReservationDetail({
               onClick={(e) => { e.stopPropagation(); onEdit(r); }}
               aria-label="수정"
               title="수정"
-              className="w-7 h-7 flex items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition-colors"
+              // 휴대폰 카드를 밀면 나오는 버튼과 같은 계열 — 수정 파랑 (바탕 없이 아이콘 색만, 올리면 연한 바탕)
+              className="w-7 h-7 flex items-center justify-center rounded-lg text-blue-400 hover:bg-blue-50 hover:text-blue-500 transition-colors"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z" />
@@ -1090,7 +1097,7 @@ export default function ReservationDetail({
               disabled={deleting}
               aria-label={deleting ? "삭제하는 중" : "삭제"}
               title="삭제"
-              className="w-7 h-7 flex items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-500 disabled:cursor-wait transition-colors"
+              className="w-7 h-7 flex items-center justify-center rounded-lg text-red-400 hover:bg-red-50 hover:text-red-500 disabled:cursor-wait transition-colors"
             >
               {deleting ? (
                 <span className="w-4 h-4 rounded-full border-2 border-red-400 border-t-transparent animate-spin" />

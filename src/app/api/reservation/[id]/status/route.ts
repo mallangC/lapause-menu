@@ -1,4 +1,6 @@
-import { blockIfInactive } from "@/lib/requireActiveCompany";
+import { companyIsActive } from "@/lib/requireActiveCompany";
+import { SUBSCRIPTION_INACTIVE_CODE, SUBSCRIPTION_INACTIVE_MESSAGE } from "@/lib/subscriptionAccess";
+import { getAuthUser } from "@/lib/supabase/authUser";
 import { restoreStock } from "@/lib/orderPricing";
 import { reportOpsAlert } from "@/lib/opsAlert";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -6,7 +8,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { productTypeSummary, sendReservationReceived, sendReservationCancelled } from "@/lib/solapi";
 import { logReservationChange } from "@/lib/reservationLog";
-import { CONFIRM_NOTICE_ENABLED, cleanConfirmNotice } from "@/lib/confirmNotice";
+import { cleanConfirmNotice } from "@/lib/confirmNotice";
 
 // 결제 시점에 따라 승인에 쓰인 시크릿 키가 다를 수 있어(위젯 전환 이전/이후), 위젯 키로 먼저 시도하고
 // 키 인증 오류(401)일 때만 구버전 API 개별 연동 키로 재시도한다.
@@ -47,27 +49,35 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const { status, previousStatus, cancelReason, confirmNotice } = await request.json();
-  // 확정 때 손님께 보내는 안내 사항 (새 알림톡 템플릿 검수 전에는 받지 않는다)
-  const notice = CONFIRM_NOTICE_ENABLED && status === "준비중" ? cleanConfirmNotice(confirmNotice) : null;
-
   const supabase = await createClient();
 
-  // 인증 확인
-  const { data: { user } } = await supabase.auth.getUser();
+  // 저장이 느리지 않게 — 서로 기다릴 필요 없는 확인은 동시에, 예약은 처음 한 번에 필요한 칸을 다 읽는다
+  // (예전에는 확인·환불·재고·알림톡 때마다 같은 예약을 다시 읽었다. 상태 저장은 이 칸들을 바꾸지 않는다)
+  // ① 로그인 확인(서버 안에서) · 요청 본문 · 예약을 함께
+  const [user, { status, previousStatus, cancelReason, confirmNotice }, { data: resCheck }] = await Promise.all([
+    getAuthUser(supabase),
+    request.json(),
+    supabase
+      .from("reservations")
+      .select("company_id, status, payment_id, paid, settlement_id, paid_amount, orderer_name, orderer_phone, items, final_price, delivery_type, desired_date, desired_time, customer_profile_id, after_hours_pickup, unattended_pickup, order_token, order_type")
+      .eq("id", id)
+      .single(),
+  ]);
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  // 소유권 확인
-  const { data: resCheck } = await supabase
-    .from("reservations").select("company_id, status").eq("id", id).single();
   if (!resCheck) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  // 확정 때 손님께 보내는 안내 사항
+  const notice = status === "준비중" ? cleanConfirmNotice(confirmNotice) : null;
 
-  const { data: profile } = await supabase.from("profiles").select("role").eq("user_id", user.id).single();
+  // ② 운영자인지 · 내 매장인지 · 구독 중인지를 함께
+  const [{ data: profile }, { data: ownCompany }, active] = await Promise.all([
+    supabase.from("profiles").select("role").eq("user_id", user.id).single(),
+    supabase.from("companies").select("id").eq("id", resCheck.company_id).eq("owner_id", user.id).maybeSingle(),
+    companyIsActive(resCheck.company_id),
+  ]);
   if (profile?.role !== "operator") {
-    const { data: company } = await supabase
-      .from("companies").select("id").eq("id", resCheck.company_id).eq("owner_id", user.id).single();
-    if (!company) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    const blocked = await blockIfInactive(resCheck.company_id); if (blocked) return blocked; // 구독이 끝난 매장은 보기만
+    if (!ownCompany) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    // 구독이 끝난 매장은 보기만
+    if (!active) return NextResponse.json({ error: SUBSCRIPTION_INACTIVE_MESSAGE, code: SUBSCRIPTION_INACTIVE_CODE }, { status: 403 });
   }
 
   // 상태 전이 유효성 검증 (클라이언트가 보낸 previousStatus가 아니라 DB의 실제 현재 상태 기준)
@@ -85,11 +95,7 @@ export async function PATCH(
   // 취소 시 결제 방식에 따라 환불 처리
   let refunded = false;
   if (status === "취소") {
-    const { data: reservation } = await supabase
-      .from("reservations")
-      .select("payment_id, paid, settlement_id, paid_amount, orderer_name")
-      .eq("id", id)
-      .single();
+    const reservation = resCheck;
     const who = `${reservation?.orderer_name ?? ""}${reservation?.paid_amount ? ` · ${reservation.paid_amount.toLocaleString()}원` : ""} · 예약 ${id}`;
 
     // 이미 정산(매장에 지급 완료)된 예약은 자동 환불하지 않는다 — 운영자가 직접 처리
@@ -157,8 +163,10 @@ export async function PATCH(
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
+  // 기록 남기기 · 재고 되돌리기는 서로 기다릴 필요 없어 함께
+  const afterSave: Promise<unknown>[] = [];
   if (status !== currentStatus) {
-    await logReservationChange({
+    afterSave.push(logReservationChange({
       reservationId: id,
       companyId: resCheck.company_id,
       actorUserId: user.id,
@@ -167,17 +175,14 @@ export async function PATCH(
       oldValue: currentStatus,
       newValue: status,
       reason: status === "취소" ? (cancelReason ?? null) : null,
-    });
+    }));
   }
 
   // 취소 — 손님 주문(장바구니·바로 예약·대화 주문)으로 줄었던 재고를 되돌린다 (처음 취소할 때 한 번만)
-  if (status === "취소" && currentStatus !== "취소") {
-    const admin = createAdminClient();
-    const { data: row } = await admin.from("reservations").select("items, order_type").eq("id", id).single();
-    if (row && ["product", "consult"].includes((row as { order_type?: string | null }).order_type ?? "")) {
-      await restoreStock(admin, row.items as { product_id?: string | null; quantity?: number | null }[] | null);
-    }
+  if (status === "취소" && currentStatus !== "취소" && ["product", "consult"].includes(resCheck.order_type ?? "")) {
+    afterSave.push(restoreStock(createAdminClient(), resCheck.items as { product_id?: string | null; quantity?: number | null }[] | null));
   }
+  await Promise.all(afterSave);
 
   // 준비중 알림은 미확인에서 변경 시에만, 취소 알림은 어떤 상태에서든 발송
   if (previousStatus !== "미확인" && status !== "취소") {
@@ -186,13 +191,9 @@ export async function PATCH(
 
   // 알림 발송에 필요한 데이터 조회
   try {
-    const { data: reservation } = await supabase
-      .from("reservations")
-      .select("orderer_name, orderer_phone, items, final_price, delivery_type, desired_date, desired_time, customer_profile_id, company_id, after_hours_pickup, unattended_pickup, order_token, order_type")
-      .eq("id", id)
-      .single();
+    // 처음 읽어 둔 예약 그대로 (상태 저장은 이 칸들을 바꾸지 않는다)
+    const reservation = resCheck;
 
-    if (!reservation) return NextResponse.json({ ok: true });
     // 손님 알림톡은 플로에이드에서 주문·결제한 예약만 (맞춤주문·상품 주문)
     // 사장님이 직접 추가한 예약(네이버·카카오·워크인)·네이버 메일 예약은 보내지 않고,
     // 링크결제 예약은 결제가 끝날 때 확정 알림톡만 보낸다 (취소 알림톡 없음)

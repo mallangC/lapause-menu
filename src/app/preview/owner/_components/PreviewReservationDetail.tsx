@@ -1,14 +1,14 @@
 "use client";
 
 import { useState, useRef, useEffect, createContext, useContext } from "react";
-import { ORDER_PATH_LABEL, trafficSourceLabel, type OrderPath } from "@/lib/trafficSource";
+import { ORDER_PATH_DESC, ORDER_PATH_LABEL, trafficSourceLabel, type OrderPath } from "@/lib/trafficSource";
 import type { Reservation } from "@/app/[slug]/admin/dashboard/reservations/types";
 import { canDeleteReservation } from "@/app/[slug]/admin/dashboard/reservations/types";
 import { STATUS_OPTIONS } from "@/app/[slug]/admin/dashboard/reservations/constants";
 import { formatDateHeader, formatDateTime, formatPhone, formatTimeOnly } from "@/app/[slug]/admin/dashboard/reservations/utils";
 import CopyButton from "@/app/[slug]/admin/dashboard/reservations/CopyButton";
 import { FLOWER_COLOR_MAP } from "@/lib/constants";
-import { CONFIRM_NOTICE_ENABLED, CONFIRM_NOTICE_MAX } from "@/lib/confirmNotice";
+import { CONFIRM_NOTICE_MAX } from "@/lib/confirmNotice";
 import { findMockProduct } from "../_mockReservations";
 import { RV_PAYLINK_EVENT } from "../ReservationsCoach";
 
@@ -388,7 +388,7 @@ export default function PreviewReservationDetail({
               </p>
             )}
             {/* 확정 — 손님 요청을 보며 안내 사항을 적으면 확정 알림톡에 함께 간다 (실제 화면과 같음) */}
-            {pendingStatus === "준비중" && CONFIRM_NOTICE_ENABLED && (
+            {pendingStatus === "준비중" && (
               <div className="space-y-2">
                 {r.requests && (
                   <div>
@@ -755,7 +755,13 @@ export default function PreviewReservationDetail({
             <SectionCard>
               <p className="text-sm font-medium text-gray-900">주문 정보</p>
               {r.channel && <Row label="채널">{r.channel}</Row>}
-              <Row label="주문 경로">{ORDER_PATH_LABEL[r.order_path as OrderPath] ?? "—"}</Row>
+              <Row label="주문 경로">
+                {ORDER_PATH_LABEL[r.order_path as OrderPath] ?? "—"}
+                {/* 이름만으로 어떤 주문인지 헷갈리지 않게 — 그 경로의 한 줄 설명 */}
+                {ORDER_PATH_DESC[r.order_path as OrderPath] && (
+                  <span className="block text-xs text-gray-400 mt-0.5">{ORDER_PATH_DESC[r.order_path as OrderPath]}</span>
+                )}
+              </Row>
               {/* 유입 — 손님이 직접 한 주문만 (사장님 추가·링크결제는 유입이 없어 줄을 뺀다) */}
               {r.order_path !== "manual" && r.order_path !== "pay_link" && <Row label="유입">{trafficSourceLabel(r.traffic_source)}</Row>}
               {r.created_at && <Row label="접수">{formatDateTime(r.created_at)}</Row>}
@@ -884,7 +890,8 @@ export default function PreviewReservationDetail({
               onClick={(e) => { e.stopPropagation(); onEdit(r); }}
               aria-label="수정"
               title="수정"
-              className="w-7 h-7 flex items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition-colors"
+              // 휴대폰 카드를 밀면 나오는 버튼과 같은 계열 — 수정 파랑 (바탕 없이 아이콘 색만, 올리면 연한 바탕)
+              className="w-7 h-7 flex items-center justify-center rounded-lg text-blue-400 hover:bg-blue-50 hover:text-blue-500 transition-colors"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z" />
@@ -896,7 +903,7 @@ export default function PreviewReservationDetail({
               onClick={(e) => { e.stopPropagation(); onDelete(r.id); }}
               aria-label="삭제"
               title="삭제"
-              className="w-7 h-7 flex items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-500 transition-colors"
+              className="w-7 h-7 flex items-center justify-center rounded-lg text-red-400 hover:bg-red-50 hover:text-red-500 transition-colors"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />

@@ -310,6 +310,12 @@ body {
 }
 
 /* 저장 버튼 성공 체크마크 팝 애니메이션 */
+/* 사장님 대시보드 왼쪽 메뉴 — 펼칠 때 글자가 서서히 */
+@keyframes nav-text-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 @keyframes check-pop {
   0% { transform: scale(0); opacity: 0; }
   60% { transform: scale(1.2); opacity: 1; }

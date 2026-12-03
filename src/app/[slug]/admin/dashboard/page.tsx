@@ -1,4 +1,5 @@
 import { hasEverSubscribed, isActivePlan, type Plan } from "@/lib/subscriptionAccess";
+import { getAuthUser } from "@/lib/supabase/authUser";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
@@ -18,7 +19,7 @@ export default async function DashboardPage({ params }: Props) {
   const { slug } = await params;
   const supabase = await createClient();
 
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getAuthUser(supabase);
   if (!user) redirect(`/${slug}/admin`);
 
   const [{ data: profile }, { data: raw }] = await Promise.all([
@@ -100,7 +101,7 @@ export default async function DashboardPage({ params }: Props) {
       slug={slug}
       userId={user.id}
       userEmail={user.email ?? ""}
-      isOAuth={user.app_metadata?.provider !== "email"}
+      isOAuth={user.provider !== "email"}
       profileName={profile?.name ?? ""}
       profilePhone={profile?.phone_number ?? ""}
       twoFactorEnabled={profile?.two_factor_enabled ?? false}

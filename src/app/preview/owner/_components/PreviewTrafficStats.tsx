@@ -4,10 +4,12 @@ import { useState } from "react";
 import { mockTraffic } from "../_mockStats";
 import {
   CUSTOMER_ORDER_PATHS,
+  ORDER_PATH_DESC,
   ORDER_PATH_LABEL,
   trafficSourceLabel,
   type OrderPath,
 } from "@/lib/trafficSource";
+import InfoTip from "@/components/InfoTip";
 
 
 type Range = 7 | 30 | 90;
@@ -114,7 +116,8 @@ export default function PreviewTrafficStats() {
             </div>
 
             {/* 유입 채널 / 주문 경로 — 한 번에 하나만, 표 대신 한 줄 누적 막대 + 목록 (칸 수가 달라 어색하거나 모바일에서 잘리지 않게) */}
-            <div className="flex rounded-full bg-gray-100 p-0.5 text-xs w-fit mb-3">
+            <div className="flex items-center justify-between gap-2 mb-3">
+            <div className="flex rounded-full bg-gray-100 p-0.5 text-xs w-fit">
               {([
                 { key: "source", label: "유입 채널별" },
                 { key: "path", label: "주문 경로별" },
@@ -127,6 +130,20 @@ export default function PreviewTrafficStats() {
                   {label}
                 </button>
               ))}
+            </div>
+            {/* 주문 경로 이름 설명 — 어떤 주문이 어느 경로로 잡히는지 */}
+            {view === "path" && (
+              <InfoTip label="주문 경로 설명" align="right">
+                <span className="flex flex-col gap-1.5">
+                  {(Object.keys(ORDER_PATH_LABEL) as OrderPath[]).map((k) => (
+                    <span key={k} className="block">
+                      <span className="font-semibold">{ORDER_PATH_LABEL[k]}</span>
+                      <span className="block text-white/75">{ORDER_PATH_DESC[k]}</span>
+                    </span>
+                  ))}
+                </span>
+              </InfoTip>
+            )}
             </div>
 
             {view === "source" ? (

@@ -11,6 +11,7 @@ registerLocale("ko", ko);
 
 import { MOODS, PRODUCT_TYPES as DEFAULT_PRODUCT_TYPES } from "@/lib/constants";
 import type { DateOverrides } from "@/lib/businessHours";
+import { quickParseReservation } from "@/lib/quickReservationParse";
 
 function CustomSelect({ value, onChange, options, placeholder, error }: {
   value: string;
@@ -113,25 +114,7 @@ interface Props {
   reservationId?: string;
 }
 
-const CHANNELS = ["Flo.Aide", "네이버", "카카오", "워크인"];
-const CHANNEL_STYLE: Record<string, string> = {
-  네이버: "border-[#03C75A] bg-[#03C75A] text-white",
-  카카오: "border-[#FEE500] bg-[#FEE500] text-gray-800",
-  워크인: "border-orange-400 bg-orange-400 text-white",
-  "Flo.Aide": "border-gold-500 bg-gold-500 text-white",
-};
-const CHANNEL_ACTIVE_TEXT: Record<string, string> = {
-  네이버: "text-[#03C75A]",
-  카카오: "text-yellow-500",
-  워크인: "text-orange-400",
-  "Flo.Aide": "text-gold-600",
-};
-const CHANNEL_IDLE: Record<string, string> = {
-  네이버: "border-gray-200 text-gray-500 hover:border-[#03C75A] hover:text-[#03C75A]",
-  카카오: "border-gray-200 text-gray-500 hover:border-yellow-400 hover:text-yellow-600",
-  워크인: "border-gray-200 text-gray-500 hover:border-orange-400 hover:text-orange-400",
-  "Flo.Aide": "border-gray-200 text-gray-500 hover:border-gold-500 hover:text-gold-600",
-};
+const CHANNELS = ["Flo.Aide", "네이버", "카카오", "인스타", "당근", "워크인"];
 const DELIVERY_TYPES = ["픽업", "배송"];
 const GENDERS = ["여성", "남성", "부모님"];
 const AGES = ["10대", "20대", "30대", "40대", "50대 이상"];
@@ -499,6 +482,37 @@ export default function PreviewAddReservationModal({
                 onChange={(e) => setPasteText(e.target.value)}
                 onPaste={(e) => {
                   const text = e.clipboardData.getData("text");
+                  // 짧은 한 줄 메모(이름·연락처·날짜·시간·주문 경로, 순서 상관없이) — 바로 채운다 (실제 화면과 같다)
+                  const q = quickParseReservation(text, allProductTypes);
+                  if (q) {
+                    e.preventDefault();
+                    if (q.ordererName) setOrdererName(q.ordererName);
+                    if (q.ordererPhone) setOrdererPhone(formatPhone(q.ordererPhone));
+                    if (q.channel) setChannel(q.channel);
+                    if (q.deliveryType) setDeliveryType(q.deliveryType);
+                    if (q.requests) setRequests((prev) => (prev.trim() ? `${prev.trim()}\n${q.requests}` : q.requests!));
+                    if (q.productType || q.price) {
+                      setItems((prev) => {
+                        const first = { ...prev[0] };
+                        if (q.productType) first.type = q.productType;
+                        if (q.price) first.price = String(q.price);
+                        return [first, ...prev.slice(1)];
+                      });
+                    }
+                    if (q.date || q.time) {
+                      const base = selectedDate ?? new Date();
+                      const [y, m, d] = q.date ? [q.date.y, q.date.m, q.date.d] : [base.getFullYear(), base.getMonth() + 1, base.getDate()];
+                      let [hh, mm] = q.time ? [q.time.h, q.time.mi] : [10, 0];
+                      if (!q.time) {
+                        const open = businessHours[String(new Date(y, m - 1, d).getDay())]?.open;
+                        if (open && /^\d{1,2}:\d{2}$/.test(open)) [hh, mm] = open.split(":").map(Number);
+                      }
+                      setSelectedDate(new Date(y, m - 1, d, hh, mm));
+                    }
+                    setShowPaste(false);
+                    setPasteText("");
+                    return;
+                  }
                   if (text.trim()) {
                     setPasteText(text);
                     setTimeout(() => {
@@ -594,10 +608,10 @@ export default function PreviewAddReservationModal({
             </div>
             <div ref={channelFieldRef}>
               <label className={fieldErrors.includes("채널") ? "block text-xs text-red-500 mb-1" : fieldLabelCls}>채널 <span className="text-red-500">*</span></label>
-              <div className={`flex p-1 rounded-xl ${fieldErrors.includes("채널") ? "bg-red-50 border border-red-300" : "bg-gray-100"}`}>
+              <div className={`grid grid-cols-3 sm:grid-cols-6 gap-0.5 p-1 rounded-xl ${fieldErrors.includes("채널") ? "bg-red-50 border border-red-300" : "bg-gray-100"}`}>
                 {CHANNELS.map((c) => (
                   <button key={c} type="button" onClick={() => { setChannel(channel === c ? null : c); clearFieldError("채널"); }}
-                    className={`flex-1 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                    className={`py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
                       channel === c ? "bg-gold-500 text-white shadow-sm" : "text-gray-400 hover:text-gray-500"
                     }`}>
                     {c}

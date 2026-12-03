@@ -52,14 +52,15 @@ export async function updateSession(request: NextRequest) {
 
   if (!slugMatch) {
     // 갱신만 — getSession은 쿠키만 읽고, 토큰이 만료됐을 때만 Supabase에 갱신 요청을 1번 보낸다 (평소엔 네트워크 요청 없음)
-    // 로그인 판단은 각 페이지가 getUser로 따로 한다
+    // 로그인 판단은 각 페이지가 따로 한다
     await supabase.auth.getSession();
     return supabaseResponse;
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // 로그인 확인 — getClaims는 토큰 서명을 서버 안에서 확인한다 (공개키 방식이라 인증 서버 왕복 없음, 만료됐으면 갱신은 똑같이 한다)
+  // 실제 권한(내 매장인지 등)은 각 페이지·API가 다시 확인한다
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const user = claimsData?.claims?.sub ? { id: claimsData.claims.sub } : null;
 
   const slug = slugMatch[1];
   const isLoginPage = pathname === `/${slug}/admin`;
