@@ -577,7 +577,6 @@ export default function ReservationsTab({ companyId, allReservations, setAllRese
   };
 
   // 클라이언트 사이드 정렬 / 페이지네이션
-  const today = new Date().toISOString().slice(0, 10);
   const nowYear = new Date().getFullYear();
   const nowMonth = new Date().getMonth() + 1;
   const isCurrentMonth = viewYear === nowYear && viewMonth === nowMonth;
@@ -594,7 +593,7 @@ export default function ReservationsTab({ companyId, allReservations, setAllRese
     // 날짜 줄에서 고른 날 — 그날 예약은 다 보여 준다
     if (selectedDate) return r.desired_date === selectedDate && matchesStatusFilter(r);
     if (!r.desired_date.startsWith(monthPrefix)) return false;
-    if (isCurrentMonth && !showPast && r.desired_date < today) return false;
+    if (isCurrentMonth && !showPast && r.desired_date < todayLocal) return false; // 한국 날짜 기준 (toISOString 은 UTC라 새벽 0~9시에 어제가 된다)
     if (statusFilter && r.status !== statusFilter) return false;
     return true;
   });
