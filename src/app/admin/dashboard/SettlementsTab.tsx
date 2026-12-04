@@ -4,6 +4,9 @@ import { useState, useCallback, useEffect } from "react";
 import * as XLSX from "xlsx";
 import { PLATFORM_FEE_CHARGED_LABEL, PG_FEE_PERCENT_LABEL } from "@/lib/constants";
 
+/** 한국 날짜 YYYY-MM-DD (toISOString 은 UTC라 새벽 0~9시에 어제가 된다) */
+const kstDate = (d: Date) => new Date(d.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
 interface Company {
   id: string;
   name: string;
@@ -76,7 +79,7 @@ export default function SettlementsTab({ companies }: Props) {
   const [pendingLoading, setPendingLoading] = useState(false);
 
   // 이체 완료 모달
-  const today = now.toISOString().slice(0, 10);
+  const today = kstDate(now);
   const [completeModal, setCompleteModal] = useState(false);
   const [transferredAt, setTransferredAt] = useState(today);
   const [transferMemo, setTransferMemo] = useState("");
@@ -441,7 +444,7 @@ export default function SettlementsTab({ companies }: Props) {
                     </button>
                     <button
                       onClick={() => {
-                        setTransferredAt(now.toISOString().slice(0, 10));
+                        setTransferredAt(kstDate(now));
                         setTransferMemo("");
                         setCompleteModal(true);
                       }}
