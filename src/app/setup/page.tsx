@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import SetupShell from "./SetupShell";
 import { createClient } from "@/lib/supabase/server";
 import SetupForm from "./SetupForm";
 
@@ -55,14 +56,8 @@ export default async function SetupPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-100 flex items-center justify-center px-4">
-      <div className="w-full max-w-md bg-white border border-gray-200 rounded-2xl p-8 shadow-sm">
-        <div className="text-center mb-8">
-          <h1 className="text-xl font-light tracking-widest text-black mb-1">
-            매장 정보 설정
-          </h1>
-          <p className="text-sm text-gray-500">처음 사용 시 매장 정보를 입력해 주세요</p>
-        </div>
+    <div className="min-h-screen bg-gray-100 flex items-center justify-center px-4 py-10">
+      <SetupShell isNew={isPendingSlug}>
         <SetupForm
           initialOwnerName={initialProfile.name}
           initialOwnerPhone={initialProfile.phone_number}
@@ -70,7 +65,7 @@ export default async function SetupPage() {
           initialSlug={company?.slug ?? ""}
           initialLogoUrl={company?.logo_image ?? null}
         />
-      </div>
+      </SetupShell>
     </div>
   );
 }

@@ -15,9 +15,11 @@ interface Props {
   initialCompanyName?: string;
   initialSlug?: string;
   initialLogoUrl?: string | null;
+  /** /setup/preview — 가입 없이 화면만 보기: 로고는 내 브라우저에서만 보이고, 저장·로그아웃은 하지 않는다 */
+  previewMode?: boolean;
 }
 
-export default function SetupForm({ initialOwnerName = "", initialOwnerPhone = "", initialCompanyName = "", initialSlug = "", initialLogoUrl = null }: Props) {
+export default function SetupForm({ initialOwnerName = "", initialOwnerPhone = "", initialCompanyName = "", initialSlug = "", initialLogoUrl = null, previewMode = false }: Props) {
   const [ownerName, setOwnerName] = useState(initialOwnerName);
   const [ownerPhone, setOwnerPhone] = useState(initialOwnerPhone);
   const [name, setName] = useState(initialCompanyName);
@@ -27,6 +29,7 @@ export default function SetupForm({ initialOwnerName = "", initialOwnerPhone = "
   const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [previewDone, setPreviewDone] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const supabase = createClient();
@@ -57,6 +60,7 @@ export default function SetupForm({ initialOwnerName = "", initialOwnerPhone = "
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (previewMode) { setLogoUrl(URL.createObjectURL(file)); return; }
     setUploading(true);
 
     // 로고는 작게 보이므로 긴 변 512px WebP로 줄여서 저장 (투명 배경 유지, 사진은 Supabase에서 바로 받는다)
@@ -110,6 +114,8 @@ export default function SetupForm({ initialOwnerName = "", initialOwnerPhone = "
       return;
     }
 
+    if (previewMode) { setPreviewDone(true); return; }
+
     setLoading(true);
 
     const { data: { user } } = await supabase.auth.getUser();
@@ -151,51 +157,65 @@ export default function SetupForm({ initialOwnerName = "", initialOwnerPhone = "
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
+      {previewDone && (
+        <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-700 text-sm">
+          입력 확인 통과 — 미리보기라 저장되지 않아요. (실제로는 여기서 온보딩 화면으로 넘어가요)
+        </div>
+      )}
       {error && (
         <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
           {error}
         </div>
       )}
 
-      {/* 담당자 정보 */}
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="block text-sm font-medium text-gray-800 mb-1">
-            이름 <span className="text-red-500">*</span>
-          </label>
+      {/* 가게 정보 먼저 — 사장님이 가장 쉽게 답하는 매장 이름부터 */}
+      {/* 매장 이름 */}
+      <div>
+        <label className="block text-sm font-medium text-gray-800 mb-1">
+          매장 이름 <span className="text-red-500">*</span>
+        </label>
+        <input
+          type="text"
+          required
+          value={name}
+          onChange={(e) => handleNameChange(e.target.value)}
+          className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:border-gray-500"
+          placeholder="플로에이드"
+        />
+      </div>
+
+      {/* URL 슬러그 */}
+      <div>
+        <label className="block text-sm font-medium text-gray-800 mb-1">
+          매장 주소 <span className="text-red-500">*</span>
+        </label>
+        <p className="text-xs text-gray-400 mb-2">정한 뒤에는 바꾸기 어려우니 신중하게 정해 주세요.</p>
+        <div className="flex items-center gap-1">
+          <span className="text-sm text-gray-500 shrink-0">flo-aide.com/</span>
           <input
             type="text"
             required
-            value={ownerName}
-            onChange={(e) => setOwnerName(e.target.value)}
-            placeholder="홍길동"
-            className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:border-gray-500"
+            value={slug}
+            onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
+            className="flex-1 border border-gray-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:border-gray-500"
+            placeholder="myflower"
           />
         </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-800 mb-1">
-            휴대폰 번호 <span className="text-red-500">*</span>
-          </label>
-          <input
-            type="tel"
-            required
-            value={formatPhone(ownerPhone)}
-            onChange={(e) => {
-              const d = e.target.value.replace(/\D/g, "");
-              if (d.length <= 11) setOwnerPhone(d);
-            }}
-            placeholder="010-0000-0000"
-            className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:border-gray-500"
-          />
+        <div className="mt-1 h-4">
+          {slugStatus === "checking" && <p className="text-xs text-gray-400">확인 중...</p>}
+          {slugStatus === "available" && <p className="text-xs text-emerald-600">사용 가능한 URL입니다.</p>}
+          {slugStatus === "taken" && <p className="text-xs text-red-500">이미 사용 중인 URL입니다.</p>}
+          {slugStatus === "reserved" && <p className="text-xs text-red-500">사이트에서 쓰는 주소라 사용할 수 없습니다.</p>}
+          {slugStatus === "idle" && <p className="text-xs text-gray-400">영문 소문자, 숫자, 하이픈(-)만 사용 가능</p>}
         </div>
       </div>
 
       {/* 로고 */}
       <div>
-        <label className="block text-sm font-medium text-gray-800 mb-2">로고 이미지</label>
+        <label className="block text-sm font-medium text-gray-800 mb-2">로고 이미지 <span className="text-xs font-normal text-gray-400">· 나중에 올려도 돼요</span></label>
         {logoUrl ? (
           <div className="relative w-24 h-24 rounded-xl overflow-hidden border border-gray-300">
-            <Image src={logoUrl} alt="로고" fill className="object-contain p-2" />
+            <Image src={logoUrl} alt="로고" fill className="object-contain p-2" unoptimized={logoUrl.startsWith("blob:")} />
             <button
               type="button"
               onClick={() => { setLogoUrl(null); if (fileInputRef.current) fileInputRef.current.value = ""; }}
@@ -217,43 +237,39 @@ export default function SetupForm({ initialOwnerName = "", initialOwnerPhone = "
         <input ref={fileInputRef} type="file" accept="image/*" onChange={handleLogoUpload} className="hidden" />
       </div>
 
-      {/* 매장 이름 */}
-      <div>
-        <label className="block text-sm font-medium text-gray-800 mb-1">
-          매장 이름 <span className="text-red-500">*</span>
-        </label>
-        <input
-          type="text"
-          required
-          value={name}
-          onChange={(e) => handleNameChange(e.target.value)}
-          className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:border-gray-500"
-          placeholder="플로에이드"
-        />
-      </div>
-
-      {/* URL 슬러그 */}
-      <div>
-        <label className="block text-sm font-medium text-gray-800 mb-1">
-          매장 주소 <span className="text-red-500">*</span>
-        </label>
-        <div className="flex items-center gap-1">
-          <span className="text-sm text-gray-500 shrink-0">사이트주소/</span>
-          <input
-            type="text"
-            required
-            value={slug}
-            onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
-            className="flex-1 border border-gray-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:border-gray-500"
-            placeholder="flo-aide"
-          />
-        </div>
-        <div className="mt-1 h-4">
-          {slugStatus === "checking" && <p className="text-xs text-gray-400">확인 중...</p>}
-          {slugStatus === "available" && <p className="text-xs text-emerald-600">사용 가능한 URL입니다.</p>}
-          {slugStatus === "taken" && <p className="text-xs text-red-500">이미 사용 중인 URL입니다.</p>}
-          {slugStatus === "reserved" && <p className="text-xs text-red-500">사이트에서 쓰는 주소라 사용할 수 없습니다.</p>}
-          {slugStatus === "idle" && <p className="text-xs text-gray-400">영문 소문자, 숫자, 하이픈(-)만 사용 가능</p>}
+      {/* 사장님 정보 — 가게 정보를 다 채운 뒤 마지막에 */}
+      <div className="pt-5 border-t border-gray-100">
+        <p className="text-xs font-medium text-gray-500 mb-3">사장님 정보</p>
+        <div className="grid grid-cols-[2fr_3fr] gap-3">
+          <div>
+            <label className="block text-sm font-medium text-gray-800 mb-1">
+              이름 <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={ownerName}
+              onChange={(e) => setOwnerName(e.target.value)}
+              placeholder="홍길동"
+              className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:border-gray-500"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-800 mb-1">
+              휴대폰 번호 <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="tel"
+              required
+              value={formatPhone(ownerPhone)}
+              onChange={(e) => {
+                const d = e.target.value.replace(/\D/g, "");
+                if (d.length <= 11) setOwnerPhone(d);
+              }}
+              placeholder="010-0000-0000"
+              className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:border-gray-500"
+            />
+          </div>
         </div>
       </div>
 
@@ -265,7 +281,7 @@ export default function SetupForm({ initialOwnerName = "", initialOwnerPhone = "
         {loading ? "저장 중..." : "시작하기"}
       </button>
 
-      <div className="text-center">
+      {!previewMode && <div className="text-center">
         <button
           type="button"
           onClick={handleSignOut}
@@ -273,7 +289,7 @@ export default function SetupForm({ initialOwnerName = "", initialOwnerPhone = "
         >
           로그아웃
         </button>
-      </div>
+      </div>}
     </form>
   );
 }

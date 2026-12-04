@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import DaumPostcodeEmbed from "react-daum-postcode";
 import type { Reservation, ReservationItem } from "@/app/[slug]/admin/dashboard/reservations/types";
 import { formatPhone, parsePhone, formatMoney, parseMoney } from "@/lib/format";
+import { CASH_RECEIPT_HINT, CASH_RECEIPT_TYPES, cashReceiptError, formatBizNumber, type CashReceiptType } from "@/lib/payment";
 import DatePicker, { registerLocale } from "react-datepicker";
 import { ko } from "date-fns/locale";
 import "react-datepicker/dist/react-datepicker.css";
@@ -286,6 +287,16 @@ export default function PreviewAddReservationModal({
   const [address, setAddress] = useState(initialData?.address ?? "");
   const [addressDetail, setAddressDetail] = useState(initialData?.address_detail ?? "");
   const [paid, setPaid] = useState(initialData?.paid ?? false);
+  // ── 결제 방법 · 현금영수증 (실제 화면과 같다) ──
+  const [paymentMethod, setPaymentMethod] = useState<"card" | "transfer">(initialData?.payment_method === "transfer" ? "transfer" : "card");
+  const [receiptType, setReceiptType] = useState<CashReceiptType>(
+    (CASH_RECEIPT_TYPES as readonly string[]).includes(initialData?.cash_receipt_type ?? "") ? (initialData!.cash_receipt_type as CashReceiptType) : "신청 안 함"
+  );
+  const [receiptNumber, setReceiptNumber] = useState(initialData?.cash_receipt_number ?? "");
+  // 결제 방법은 '결제 완료'를 골랐을 때만 보이고 저장한다
+  const receiptErr = paid && paymentMethod === "transfer" && receiptType !== "신청 안 함" ? cashReceiptError({ type: receiptType, number: receiptNumber }) : null;
+  const [showReceiptError, setShowReceiptError] = useState(false);
+  const receiptFieldRef = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<string[]>([]);
@@ -379,6 +390,11 @@ export default function PreviewAddReservationModal({
       return;
     }
     setFieldErrors([]);
+    if (receiptErr) {
+      setShowReceiptError(true);
+      receiptFieldRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     setSaving(true);
     setError(null);
 
@@ -395,6 +411,10 @@ export default function PreviewAddReservationModal({
       items: itemsPayload,
       quantity: 1,
       paid,
+      payment_method: paid && paymentMethod === "transfer" ? "transfer" : null,
+      cash_receipt_type: paid && paymentMethod === "transfer" ? receiptType : null,
+      cash_receipt_number: paid && paymentMethod === "transfer" && receiptType !== "신청 안 함" ? receiptNumber : null,
+      cash_receipt_issued_at: null,
       final_price: finalPrice,
       purpose: purpose === "기타" ? purposeCustom : purpose,
       recipient_gender: recipientGender,
@@ -490,6 +510,15 @@ export default function PreviewAddReservationModal({
                     if (q.ordererPhone) setOrdererPhone(formatPhone(q.ordererPhone));
                     if (q.channel) setChannel(q.channel);
                     if (q.deliveryType) setDeliveryType(q.deliveryType);
+                    // 결제 완료·결제 방법·현금영수증 (번호가 없으면 소득공제는 예약자 연락처로)
+                    if (q.paid) setPaid(true);
+                    const method = q.cashReceipt ? "transfer" : q.paymentMethod;
+                    if (method) setPaymentMethod(method);
+                    if (q.cashReceipt) {
+                      setReceiptType(q.cashReceipt.type);
+                      setReceiptNumber(q.cashReceipt.number || (q.cashReceipt.type === "소득공제" ? (q.ordererPhone ?? parsePhone(ordererPhone)) : "") || "");
+                      setShowReceiptError(false);
+                    }
                     if (q.requests) setRequests((prev) => (prev.trim() ? `${prev.trim()}\n${q.requests}` : q.requests!));
                     if (q.productType || q.price) {
                       setItems((prev) => {
@@ -941,6 +970,49 @@ export default function PreviewAddReservationModal({
                 </button>
               </div>
             </div>
+            {/* 결제 방법 — '결제 완료'를 골랐을 때만. 계좌이체면 현금영수증 신청을 함께 적어 둔다 (실제 화면과 같다) */}
+            {paid && (
+            <div>
+              <label className={fieldLabelCls}>결제 방법</label>
+              <div className="flex p-1 rounded-xl bg-gray-100">
+                {(["card", "transfer"] as const).map((m) => (
+                  <button key={m} type="button" onClick={() => setPaymentMethod(m)}
+                    className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${paymentMethod === m ? "bg-white text-gray-800 shadow-sm" : "text-gray-400 hover:text-gray-500"}`}>
+                    {m === "card" ? "카드·간편결제" : "계좌이체"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            )}
+            {paid && paymentMethod === "transfer" && (
+              <div ref={receiptFieldRef}>
+                <label className={fieldLabelCls}>현금영수증</label>
+                <div className="flex p-1 rounded-xl bg-gray-100">
+                  {CASH_RECEIPT_TYPES.map((t) => (
+                    <button key={t} type="button"
+                      onClick={() => { if (t !== receiptType) { setReceiptType(t); setReceiptNumber(t === "소득공제" ? parsePhone(ordererPhone).slice(0, 11) : ""); setShowReceiptError(false); } }}
+                      className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${receiptType === t ? "bg-white text-gray-800 shadow-sm" : "text-gray-400 hover:text-gray-500"}`}>
+                      {t}
+                    </button>
+                  ))}
+                </div>
+                {receiptType !== "신청 안 함" && (
+                  <div className="mt-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={receiptType === "소득공제" ? formatPhone(receiptNumber) : formatBizNumber(receiptNumber)}
+                      onChange={(e) => setReceiptNumber(e.target.value.replace(/\D/g, "").slice(0, receiptType === "소득공제" ? 11 : 10))}
+                      placeholder={receiptType === "소득공제" ? "010-1234-5678" : "123-45-67890"}
+                      className={`${inputCls} ${showReceiptError && receiptErr ? "border-red-300" : ""}`}
+                    />
+                    <p className={`text-xs mt-1 ${showReceiptError && receiptErr ? "text-red-500" : "text-gray-400"}`}>
+                      {showReceiptError && receiptErr ? receiptErr : `${CASH_RECEIPT_HINT[receiptType]} — 저장 후 예약 상세에서 발행할 수 있어요`}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 

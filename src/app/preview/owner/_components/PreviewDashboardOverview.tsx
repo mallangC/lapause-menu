@@ -8,6 +8,7 @@ import type { Reservation } from "@/app/[slug]/admin/dashboard/reservations/type
 import { MOCK_SETTINGS } from "../_mock";
 import { PREVIEW_TODAY_STR } from "../_mockReservations";
 import InfoTip from "@/components/InfoTip";
+import { CASH_RECEIPT_FILTER, needsCashReceipt } from "@/lib/payment";
 
 interface Props {
   /** 목업 예약 (예약 관리 탭과 같은 데이터) */
@@ -106,6 +107,8 @@ export default function PreviewDashboardOverview({ reservations, onNavigate }: P
     취소: monthRows.filter((r) => r.status === "취소").length,
     total: monthRows.length,
   };
+  // 발행할 현금영수증 — 실제 화면과 같은 기준 (무통장 입금 · 결제완료 · 신청함 · 발행 완료 표시 안 함)
+  const receiptTodo = reservations.filter(needsCashReceipt).sort((a, b) => a.desired_date.localeCompare(b.desired_date));
   const todayItems: TodayItem[] = reservations
     .filter((r) => r.desired_date === PREVIEW_TODAY_STR)
     .sort((a, b) => (a.desired_time ?? "").localeCompare(b.desired_time ?? ""));
@@ -405,6 +408,50 @@ export default function PreviewDashboardOverview({ reservations, onNavigate }: P
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 bg-transparent -mx-4 md:gap-4 md:mx-0">
+
+        {/* 발행할 현금영수증 — 있을 때만 (실제 화면과 같다) */}
+        {receiptTodo.length > 0 && (
+          <div className="bg-white py-4 px-4 md:rounded-2xl md:px-5 md:col-span-2">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-1.5">
+                <h3 className="text-sm font-semibold text-gray-700">발행할 현금영수증</h3>
+                <span className="text-xs font-semibold text-amber-600 bg-amber-50 rounded-full px-2 py-0.5">{receiptTodo.length}건</span>
+                <InfoTip label="발행할 현금영수증 설명">
+                  <span className="block">계좌이체로 결제가 완료됐고 손님이 현금영수증을 신청한 예약이에요.</span>
+                  <span className="block">홈택스에서 발행한 뒤 예약 상세에서 &lsquo;발행 완료로 표시&rsquo;를 누르면 목록에서 빠져요.</span>
+                </InfoTip>
+              </div>
+              <button
+                onClick={() => onNavigate("reservations", CASH_RECEIPT_FILTER)}
+                className="text-xs text-gray-400 hover:text-gold-500 transition-colors shrink-0"
+              >
+                전체보기 →
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              {receiptTodo.slice(0, 3).map((item) => (
+                <button
+                  key={item.id}
+                  onClick={() => onNavigate("reservations", CASH_RECEIPT_FILTER)}
+                  className="w-full flex items-center gap-2.5 bg-gray-50 rounded-xl py-2.5 px-3 hover:bg-gray-100 transition-colors text-left"
+                >
+                  <span className="text-xs text-gray-400 w-11 shrink-0 tabular-nums">{Number(item.desired_date.slice(5, 7))}/{Number(item.desired_date.slice(8, 10))}</span>
+                  <span className="text-sm text-gray-700 flex-1 min-w-0 truncate">{item.orderer_name}</span>
+                  <span className="text-xs text-gray-400 shrink-0">{item.cash_receipt_type}</span>
+                  <span className="text-xs font-medium text-gray-700 shrink-0 tabular-nums">{(item.final_price ?? 0).toLocaleString()}원</span>
+                </button>
+              ))}
+              {receiptTodo.length > 3 && (
+                <button
+                  onClick={() => onNavigate("reservations", CASH_RECEIPT_FILTER)}
+                  className="w-full text-center text-xs text-gray-400 hover:text-gold-500 transition-colors py-1.5"
+                >
+                  +{receiptTodo.length - 3}건 더보기
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* 오늘 예약 정보 */}
         <div data-coach="own-today" className="bg-white py-4 px-4 md:rounded-2xl md:px-5 md:col-span-2">

@@ -1,7 +1,7 @@
 "use client";
 
 import { formatPhone } from "@/lib/format";
-import { CASH_RECEIPT_HINT, CASH_RECEIPT_TYPES, cashReceiptError, type CashReceipt, type PaymentMethod } from "@/lib/payment";
+import { CASH_RECEIPT_HINT, CASH_RECEIPT_TYPES, cashReceiptError, formatBizNumber, type CashReceipt, type PaymentMethod } from "@/lib/payment";
 
 // 주문 마지막 페이지 — 결제 방법 고르기 (카드·간편결제 / 무통장 입금 + 현금영수증)
 // 맞춤주문·장바구니 결제 화면이 함께 쓴다.
@@ -18,11 +18,6 @@ interface Props {
   /** PC 오른쪽 결제 상자 안에 넣을 때 — 상자의 다른 칸과 같은 좌우 여백 */
   inSidebar?: boolean;
 }
-
-const fmtBiz = (v: string) => {
-  const d = v.replace(/\D/g, "").slice(0, 10);
-  return d.length > 5 ? `${d.slice(0, 3)}-${d.slice(3, 5)}-${d.slice(5)}` : d.length > 3 ? `${d.slice(0, 3)}-${d.slice(3)}` : d;
-};
 
 export default function PaymentMethodSection({ method, onMethod, receipt, onReceipt, receiptError, transferAvailable, inSidebar = false }: Props) {
   const px = inSidebar ? "px-5" : "px-4";
@@ -91,7 +86,7 @@ export default function PaymentMethodSection({ method, onMethod, receipt, onRece
               <input
                 type="text"
                 inputMode="numeric"
-                value={receipt.type === "소득공제" ? formatPhone(receipt.number) : fmtBiz(receipt.number)}
+                value={receipt.type === "소득공제" ? formatPhone(receipt.number) : formatBizNumber(receipt.number)}
                 onChange={(e) => onReceipt({ ...receipt, number: e.target.value.replace(/\D/g, "").slice(0, receipt.type === "소득공제" ? 11 : 10) })}
                 placeholder={receipt.type === "소득공제" ? "010-1234-5678" : "123-45-67890"}
                 className={`w-full border rounded-lg px-3 py-2.5 text-sm focus:outline-none bg-gray-50 ${errMsg ? "border-red-300" : "border-gray-200 focus:border-gray-400"}`}

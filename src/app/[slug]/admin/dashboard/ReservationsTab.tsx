@@ -13,6 +13,7 @@ import type { DateOverrides } from "@/lib/businessHours";
 import Pagination from "@/components/admin/Pagination";
 import ChannelLogo from "./reservations/ChannelLogo";
 import WeekStrip, { WEEK_STRIP_DAYS, addDays, type WeekRow } from "./reservations/WeekStrip";
+import { CASH_RECEIPT_FILTER, needsCashReceipt } from "@/lib/payment";
 
 const ACTION_WIDTH = 116;
 
@@ -291,7 +292,11 @@ export default function ReservationsTab({ companyId, allReservations, setAllRese
 
   // ── 미확인·준비중 필터 — 달과 관계없이 오늘 이후 전체 (대시보드 예약 현황 숫자와 같은 기준) ──
   // 월 단위로 불러온 목록에는 다음 달 이후 예약이 없어서, 검색처럼 따로 불러와 목록에 합친다
-  const upcomingMode = !!statusFilter && (statusFilter === "미확인" || statusFilter === "준비중");
+  // 현금영수증 필터(대시보드 '발행할 현금영수증')도 같은 방식 — 달과 관계없이 발행할 예약 전체를 따로 불러온다
+  const receiptMode = statusFilter === CASH_RECEIPT_FILTER;
+  const upcomingMode = !!statusFilter && (statusFilter === "미확인" || statusFilter === "준비중" || receiptMode);
+  /** 상태 필터에 맞는 예약인지 — 현금영수증 필터는 상태가 아니라 '발행할 현금영수증'으로 고른다 */
+  const matchesStatusFilter = (r: Reservation) => !statusFilter || (receiptMode ? needsCashReceipt(r) : r.status === statusFilter);
   const [upcomingIds, setUpcomingIds] = useState<string[] | null>(null);
   const upcomingRequestId = useRef(0);
   const localToday = () => {
@@ -300,15 +305,22 @@ export default function ReservationsTab({ companyId, allReservations, setAllRese
   };
   const loadUpcoming = async (status: string) => {
     const requestId = ++upcomingRequestId.current;
-    const { data, error } = await supabase
-      .from("reservations")
-      .select("*")
-      .eq("company_id", companyId)
-      .is("deleted_at", null)
-      .eq("status", status)
-      .gte("desired_date", localToday())
-      .order("desired_date", { ascending: true })
-      .limit(500);
+    const base = supabase.from("reservations").select("*").eq("company_id", companyId).is("deleted_at", null);
+    const { data, error } = await (status === CASH_RECEIPT_FILTER
+      // 발행할 현금영수증 — 무통장 입금 · 결제완료 · 신청함 · 발행 완료 표시 안 함 · 취소 아님 (needsCashReceipt 와 같은 기준, 날짜 무관)
+      ? base
+          .eq("payment_method", "transfer")
+          .eq("paid", true)
+          .in("cash_receipt_type", ["소득공제", "지출증빙"])
+          .is("cash_receipt_issued_at", null)
+          .neq("status", "취소")
+          .order("desired_date", { ascending: true })
+          .limit(500)
+      : base
+          .eq("status", status)
+          .gte("desired_date", localToday())
+          .order("desired_date", { ascending: true })
+          .limit(500));
     if (requestId !== upcomingRequestId.current) return;
     if (error) console.error("[ReservationsTab] 오늘 이후 예약 불러오기 실패:", error.message);
     const rows = (data as Reservation[] | null) ?? [];
@@ -442,6 +454,19 @@ export default function ReservationsTab({ companyId, allReservations, setAllRese
     ));
   };
 
+  // 현금영수증 발행 완료 표시 / 되돌리기 — 홈택스에서 발행한 뒤 사장님이 표시한다
+  const setCashReceiptIssued = async (r: Reservation, issued: boolean) => {
+    const issuedAt = issued ? new Date().toISOString() : null;
+    const res = await patchReservation(r.id, { cash_receipt_issued_at: issuedAt });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      alert(data.error ?? "저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
+      return;
+    }
+    // (setAllReservations 가 대시보드 새로고침 신호도 같이 올린다 — '발행할 현금영수증' 숫자가 바로 맞춰진다)
+    setAllReservations((prev) => prev.map((item) => (item.id === r.id ? { ...item, cash_receipt_issued_at: issuedAt } : item)));
+  };
+
   // 무통장 입금 입금 확인 → 결제완료
   const markPaid = async (r: Reservation) => {
     const res = await patchReservation(r.id, { paid: true });
@@ -562,11 +587,12 @@ export default function ReservationsTab({ companyId, allReservations, setAllRese
   const searchIdSet = new Set(searchIds ?? []);
   const todayLocal = localToday();
   const filtered = allReservations.filter((r) => {
-    if (searchActive) return searchIdSet.has(r.id) && (!statusFilter || r.status === statusFilter);
+    if (searchActive) return searchIdSet.has(r.id) && matchesStatusFilter(r);
     // 미확인·준비중 필터 — 달과 관계없이 오늘 이후 (다른 달 예약은 loadUpcoming이 목록에 합쳐 둔다)
+    if (receiptMode) return needsCashReceipt(r);
     if (upcomingMode) return r.status === statusFilter && r.desired_date >= todayLocal;
     // 날짜 줄에서 고른 날 — 그날 예약은 다 보여 준다
-    if (selectedDate) return r.desired_date === selectedDate && (!statusFilter || r.status === statusFilter);
+    if (selectedDate) return r.desired_date === selectedDate && matchesStatusFilter(r);
     if (!r.desired_date.startsWith(monthPrefix)) return false;
     if (isCurrentMonth && !showPast && r.desired_date < today) return false;
     if (statusFilter && r.status !== statusFilter) return false;
@@ -711,6 +737,7 @@ export default function ReservationsTab({ companyId, allReservations, setAllRese
                 onDelete={handleDeleteReservation}
                 deleting={deletingId === mobileDetailReservation.id}
                 onMarkPaid={markPaid}
+                onSetCashReceiptIssued={setCashReceiptIssued}
                 messageCardPrice={messageCardPrice}
                 shoppingBagPrice={shoppingBagPrice}
                 preservativePrice={preservativePrice}
@@ -780,7 +807,7 @@ export default function ReservationsTab({ companyId, allReservations, setAllRese
           <div className="flex items-center gap-2">
             <span className="text-xs text-gray-500">필터:</span>
             <span className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full bg-gold-50 text-gold-600 border border-gold-200 font-medium">
-              {statusFilter === "픽업/배송완료" ? "완료" : statusFilter}
+              {statusFilter === "픽업/배송완료" ? "완료" : receiptMode ? "현금영수증 발행 필요" : statusFilter}
               <button
                 onClick={() => {
                   setStatusFilter(undefined);
@@ -802,7 +829,7 @@ export default function ReservationsTab({ companyId, allReservations, setAllRese
             {/* 미확인·준비중 필터 — 달 대신 '오늘 이후 전체' */}
             {!searchActive && upcomingMode && (
               <span className={`text-sm font-medium text-gray-700 whitespace-nowrap ${searchOpen ? "hidden md:inline" : ""}`}>
-                오늘 이후 전체 <span className="text-gray-400 font-normal">{filteredCountLabel}</span>
+                {receiptMode ? "발행할 현금영수증" : "오늘 이후 전체"} <span className="text-gray-400 font-normal">{filteredCountLabel}</span>
               </span>
             )}
             {!searchActive && !upcomingMode && (
@@ -1181,6 +1208,7 @@ export default function ReservationsTab({ companyId, allReservations, setAllRese
                               onDelete={handleDeleteReservation}
                               deleting={deletingId === r.id}
                               onMarkPaid={markPaid}
+                onSetCashReceiptIssued={setCashReceiptIssued}
                               messageCardPrice={messageCardPrice}
                               shoppingBagPrice={shoppingBagPrice}
                               preservativePrice={preservativePrice}

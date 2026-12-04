@@ -4,6 +4,7 @@
 //     "010-2766-1308 박새롬 12/5 15:30"
 //     "박새롬(카카오)    010-2766-1308    오전 8:20    화병꽂이    5만원"
 //     "박새롬    010-2766-1308    화병꽂이    빨간 장미 위주로"  → '빨간 장미 위주로'는 요청 사항
+//     "박새롬 010-2766-1308 12/5 3시 계좌이체 완료 현금영수증 010-1111-2222"  → 무통장 입금·결제 완료·현금영수증(소득공제)
 // 이름·연락처·날짜·시간·주문 경로·픽업/배송·상품 유형·금액을 순서 상관없이 읽고, 칸에 딱 맞지 않는 나머지는 요청 사항으로.
 // 이름이 어느 건지 확실하지 않거나 주문서 양식("성함: …")이면 null → AI로 넘긴다.
 
@@ -25,6 +26,12 @@ export interface QuickReservation {
   price: number | null;
   /** 칸에 딱 맞지 않는 나머지 글 */
   requests: string | null;
+  /** '결제 완료'·'입금 완료'·'이체했어요' 처럼 결제가 끝났다고 적혀 있으면 true */
+  paid?: boolean;
+  /** 계좌이체·입금·송금 → transfer, 카드 결제 → card */
+  paymentMethod?: "card" | "transfer" | null;
+  /** 현금영수증 신청 — 번호가 없으면 null (소득공제면 예약자 연락처로 채운다) */
+  cashReceipt?: { type: "소득공제" | "지출증빙"; number: string | null } | null;
 }
 
 /** 이 길이를 넘으면 짧은 메모가 아니다 */
@@ -85,6 +92,38 @@ export function quickParseReservation(input: string, productTypes: string[] = []
     .replace(/[^\S\u0001]+/g, " ")} `;
   const r: QuickReservation = { ordererName: null, ordererPhone: null, date: null, time: null, channel: null, deliveryType: null, productType: null, price: null, requests: null };
   const cut = (m: RegExpMatchArray) => { rest = rest.replace(m[0], ` ${SEP} `); };
+
+  // 현금영수증 — 연락처보다 먼저 읽는다 (현금영수증 번호가 휴대폰 번호일 수 있어서)
+  // "현금영수증 010-1111-2222" "현영 소득공제 01011112222" "현금영수증 지출증빙 123-45-67890" "현금영수증 사업자 1234567890" "현금영수증 요청"
+  const receipt = rest.match(
+    /(?:^|\s)(?:현금\s*영수증|현영)(?:\s*(?:신청|요청|발행|부탁(?:해요|드려요|합니다)?))?(?:\s*[(\[]?\s*(소득\s*공제|지출\s*증빙|개인|사업자)\s*[)\]]?)?(?:\s*(?:번호)?\s*[:：]?\s*((?<!\d)01[016789][\s.-]?\d{3,4}[\s.-]?\d{4}(?!\d)|(?<!\d)\d{3}-?\d{2}-?\d{5}(?!\d)))?(?=\s)/
+  );
+  if (receipt) {
+    const kind = (receipt[1] ?? "").replace(/\s/g, "");
+    const num = receipt[2]?.replace(/\D/g, "") ?? null;
+    // 사업자·지출증빙이거나 번호가 10자리 사업자번호 모양이면 지출증빙, 아니면 소득공제
+    const biz = kind === "지출증빙" || kind === "사업자" || (!!num && num.length === 10 && !num.startsWith("01"));
+    r.cashReceipt = { type: biz ? "지출증빙" : "소득공제", number: num };
+    // 현금영수증은 계좌이체(무통장 입금)에서만
+    r.paymentMethod = "transfer";
+    cut(receipt);
+  }
+
+  // 결제 방법·결제 완료 — "계좌이체 완료" "입금했어요" "송금 완료" "무통장" "카드 결제 완료" "결제완료"
+  const transfer = rest.match(/(?:^|\s)(계좌\s*이체|이체|무통장(?:\s*입금)?|입금|송금)(\s*(?:완료|했어요|했습니다|했음|함|됨|확인))?(?=\s)/);
+  if (transfer) {
+    r.paymentMethod = "transfer";
+    if (transfer[2]) r.paid = true;
+    cut(transfer);
+  }
+  const card = rest.match(/(?:^|\s)카드\s*결제(\s*(?:완료|했어요|했습니다|함|됨))?(?=\s)/);
+  if (card) {
+    if (!r.paymentMethod) r.paymentMethod = "card";
+    if (card[1]) r.paid = true;
+    cut(card);
+  }
+  const paidWord = rest.match(/(?:^|\s)결제\s*(?:완료|했어요|했습니다|함|됨)(?=\s)/);
+  if (paidWord) { r.paid = true; cut(paidWord); }
 
   // 연락처 — 010-1234-5678 / 01012345678 / 010 1234 5678 / 010.1234.5678
   const phone = rest.match(/(?<!\d)(01[016789])[\s.-]?(\d{3,4})[\s.-]?(\d{4})(?!\d)/);

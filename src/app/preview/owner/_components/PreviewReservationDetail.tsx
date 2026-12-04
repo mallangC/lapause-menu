@@ -10,6 +10,7 @@ import { formatDateHeader, formatDateTime, formatPhone, formatTimeOnly } from "@
 import CopyButton from "@/app/[slug]/admin/dashboard/reservations/CopyButton";
 import { FLOWER_COLOR_MAP } from "@/lib/constants";
 import { CONFIRM_NOTICE_MAX } from "@/lib/confirmNotice";
+import { HOMETAX_URL } from "@/lib/payment";
 import { findMockProduct } from "../_mockReservations";
 import { RV_PAYLINK_EVENT } from "../ReservationsCoach";
 
@@ -46,6 +47,10 @@ interface Props {
   messageCardPrice?: number;
   shoppingBagPrice?: number;
   preservativePrice?: number;
+  /** 무통장 입금 입금 확인 → 결제완료로 (실제 화면과 같다) */
+  onMarkPaid?: (r: Reservation) => void;
+  /** 현금영수증 발행 완료 표시 / 되돌리기 (실제 화면과 같다) */
+  onSetCashReceiptIssued?: (r: Reservation, issued: boolean) => void;
   /** 모바일 상세 창 — 상품 사진 아래에 수령 방법·날짜·시간 (실제 ReservationDetail과 같음) */
   mobileSummary?: boolean;
 }
@@ -93,6 +98,8 @@ export default function PreviewReservationDetail({
   messageCardPrice = 0,
   shoppingBagPrice = 0,
   preservativePrice = 0,
+  onMarkPaid,
+  onSetCashReceiptIssued,
   mobileSummary = false,
 }: Props) {
   const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
@@ -212,6 +219,11 @@ export default function PreviewReservationDetail({
   const deliveryFeeMissing = isDelivery && r.delivery_fee == null;
   const payAmount = r.final_price ?? 0;
   const productsTotal = payAmount - deliveryFeeAmount;
+  // 무통장 입금 주문 (현금영수증 신청·입금 확인) — 실제 화면과 같다
+  const isTransfer = r.payment_method === "transfer";
+  const receiptRequested = isTransfer && (r.cash_receipt_type === "소득공제" || r.cash_receipt_type === "지출증빙");
+  const fmtReceiptPhone = (v?: string | null) => (v ? v.replace(/^(\d{3})(\d{3,4})(\d{4})$/, "$1-$2-$3") : "-");
+  const fmtBizNo = (v?: string | null) => (v ? v.replace(/^(\d{3})(\d{2})(\d{5})$/, "$1-$2-$3") : "-");
 
   return (
     <>
@@ -673,10 +685,91 @@ export default function PreviewReservationDetail({
             <SectionCard>
               <div className="flex items-center justify-between text-sm">
                 <span className="text-gray-400">결제</span>
-                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${r.paid ? "bg-green-50 text-green-600" : "bg-gray-100 text-gray-400"}`}>
-                  {r.paid ? "결제완료" : "미결제"}
+                <span className="flex items-center gap-1.5">
+                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${isTransfer ? "bg-amber-50 text-amber-700" : "bg-gray-50 text-gray-500"}`}>
+                    {isTransfer ? "계좌이체" : "카드·간편결제"}
+                  </span>
+                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${r.paid ? "bg-green-50 text-green-600" : "bg-gray-100 text-gray-400"}`}>
+                    {r.paid ? "결제완료" : isTransfer ? "입금 대기" : "미결제"}
+                  </span>
                 </span>
               </div>
+              {isTransfer && !receiptRequested && (
+                <div className="flex justify-between text-sm text-gray-600">
+                  <span>현금영수증</span>
+                  <span className="text-right">신청 안 함</span>
+                </div>
+              )}
+              {receiptRequested && (
+                <div className={`rounded-lg px-3 py-2.5 space-y-2 ${r.cash_receipt_issued_at ? "bg-gray-50" : r.paid ? "bg-amber-50/70" : "bg-gray-50"}`}>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-gray-600">현금영수증</span>
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
+                        r.cash_receipt_issued_at ? "bg-green-50 text-green-600" : r.paid ? "bg-amber-100 text-amber-700" : "bg-gray-100 text-gray-400"
+                      }`}
+                    >
+                      {r.cash_receipt_issued_at
+                        ? `발행 완료 ${new Date(r.cash_receipt_issued_at).getMonth() + 1}/${new Date(r.cash_receipt_issued_at).getDate()}`
+                        : r.paid ? "발행 필요" : "입금 확인 후 발행"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm text-gray-600">
+                    <span className="text-gray-400">{r.cash_receipt_type}</span>
+                    <span className="flex items-center tabular-nums">
+                      {r.cash_receipt_type === "소득공제" ? fmtReceiptPhone(r.cash_receipt_number) : fmtBizNo(r.cash_receipt_number)}
+                      {r.cash_receipt_number && <CopyButton text={r.cash_receipt_number} />}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm text-gray-600">
+                    <span className="text-gray-400">발행 금액</span>
+                    <span className="flex items-center tabular-nums">
+                      {payAmount.toLocaleString()}원
+                      <CopyButton text={String(payAmount)} />
+                    </span>
+                  </div>
+                  {r.paid && onSetCashReceiptIssued && (
+                    r.cash_receipt_issued_at ? (
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); onSetCashReceiptIssued(r, false); }}
+                        className="w-full text-xs text-gray-400 hover:text-gray-600 underline underline-offset-2 py-0.5"
+                      >
+                        발행 완료 표시 취소
+                      </button>
+                    ) : (
+                      <div className="flex gap-2 pt-0.5">
+                        <a
+                          href={HOMETAX_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="flex-1 inline-flex items-center justify-center gap-1 text-sm py-2 rounded-lg border border-gray-200 bg-white text-gray-700 hover:border-gray-400 transition-colors"
+                        >
+                          홈택스 열기
+                          <svg className="w-3.5 h-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" /></svg>
+                        </a>
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); onSetCashReceiptIssued(r, true); }}
+                          className="flex-1 inline-flex items-center justify-center text-sm font-medium py-2 rounded-lg bg-gold-500 text-white hover:bg-gold-600 transition-colors"
+                        >
+                          발행 완료로 표시
+                        </button>
+                      </div>
+                    )
+                  )}
+                </div>
+              )}
+              {isTransfer && !r.paid && onMarkPaid && (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onMarkPaid(r); }}
+                  className="w-full inline-flex items-center justify-center gap-2 text-sm font-medium py-2 rounded-lg bg-green-50 text-green-700 border border-green-200 hover:bg-green-100 transition-colors"
+                >
+                  입금 확인 (결제완료로 변경)
+                </button>
+              )}
               {/* 결제 내역 — 상품마다(같은 상품 여러 개는 × 개수) 금액을 나누고, 그 아래에 옵션을 한 줄씩 */}
               {(() => {
                 const optionLines = (item: (typeof r.items)[number]) =>
@@ -732,7 +825,7 @@ export default function PreviewReservationDetail({
                 <span className="text-sm font-medium text-gray-700">결제 금액</span>
                 <span className="text-base font-bold text-gray-900">{payAmount.toLocaleString()}원</span>
               </div>
-              {!r.paid && (
+              {!r.paid && !isTransfer && (
                 <>
                   {deliveryFeeMissing && (
                     <p className="text-xs text-amber-700 bg-amber-50 rounded-lg px-3 py-2">배송비가 아직 없어요. 결제 링크를 만들기 전에 위에서 배송비를 넣어주세요.</p>

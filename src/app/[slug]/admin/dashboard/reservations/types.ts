@@ -57,6 +57,8 @@ export interface Reservation {
   cash_receipt_type?: string | null;
   /** 현금영수증 번호 (휴대폰 / 사업자등록번호, 숫자만) */
   cash_receipt_number?: string | null;
+  /** 현금영수증 발행 완료로 표시한 시각 (사장님이 홈택스에서 발행한 뒤 예약 상세에서 표시, 비어 있으면 아직) */
+  cash_receipt_issued_at?: string | null;
   recipient_name: string | null;
   recipient_phone: string | null;
   address: string | null;

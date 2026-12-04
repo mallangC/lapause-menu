@@ -6,6 +6,7 @@ import { removeStorageFiles } from "@/lib/storageCleanup";
 import DaumPostcodeEmbed from "react-daum-postcode";
 import { Reservation, ReservationItem } from "./reservations/types";
 import { formatPhone, parsePhone, formatMoney, parseMoney } from "@/lib/format";
+import { CASH_RECEIPT_HINT, CASH_RECEIPT_TYPES, cashReceiptError, formatBizNumber, type CashReceiptType } from "@/lib/payment";
 import type { ParsedReservation } from "@/lib/ai/reservationPrompt";
 import { quickParseReservation, type QuickReservation } from "@/lib/quickReservationParse";
 import DatePicker, { registerLocale } from "react-datepicker";
@@ -304,6 +305,18 @@ export default function AddReservationModal({
   const [address, setAddress] = useState(initialData?.address ?? "");
   const [addressDetail, setAddressDetail] = useState(initialData?.address_detail ?? "");
   const [paid, setPaid] = useState(initialData?.paid ?? false);
+  // ── 결제 방법 · 현금영수증 (카카오 등으로 받은 주문을 계좌이체로 받았을 때) ──
+  // 결제 링크로 카드 결제가 끝난 예약은 결제 방법을 바꿀 수 없다 (카드 영수증이 이미 있다)
+  const paidByLink = !!initialData?.payment_id;
+  const [paymentMethod, setPaymentMethod] = useState<"card" | "transfer">(initialData?.payment_method === "transfer" ? "transfer" : "card");
+  const [receiptType, setReceiptType] = useState<CashReceiptType>(
+    (CASH_RECEIPT_TYPES as readonly string[]).includes(initialData?.cash_receipt_type ?? "") ? (initialData!.cash_receipt_type as CashReceiptType) : "신청 안 함"
+  );
+  const [receiptNumber, setReceiptNumber] = useState(initialData?.cash_receipt_number ?? "");
+  // 결제 방법은 '결제 완료'를 골랐을 때만 보이고 저장한다
+  const receiptErr = paid && paymentMethod === "transfer" && receiptType !== "신청 안 함" ? cashReceiptError({ type: receiptType, number: receiptNumber }) : null;
+  const [showReceiptError, setShowReceiptError] = useState(false);
+  const receiptFieldRef = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<string[]>([]);
@@ -336,12 +349,28 @@ export default function AddReservationModal({
     return notes.join(" ");
   };
 
+  /** 자동 입력으로 읽은 결제 완료·결제 방법·현금영수증 채우기 (결제 링크로 결제된 예약은 결제 방법을 바꾸지 않는다)
+   *  현금영수증 번호를 따로 안 적었으면 소득공제는 예약자 연락처로 */
+  const applyPayment = (p: { paid?: boolean | null; method?: "card" | "transfer" | null; receiptType?: "소득공제" | "지출증빙" | null; receiptNumber?: string | null; phone?: string | null }) => {
+    if (p.paid) setPaid(true);
+    if (paidByLink) return;
+    const method = p.receiptType ? "transfer" : p.method;
+    if (method) setPaymentMethod(method);
+    if (p.receiptType) {
+      setReceiptType(p.receiptType);
+      const num = p.receiptNumber?.replace(/\D/g, "") || (p.receiptType === "소득공제" ? (p.phone ?? parsePhone(ordererPhone)) : "") || "";
+      setReceiptNumber(num.slice(0, p.receiptType === "소득공제" ? 11 : 10));
+      setShowReceiptError(false);
+    }
+  };
+
   /** 짧은 한 줄 메모(이름·연락처·날짜·시간·주문 경로) — AI 없이 바로 채운다 */
   const applyQuick = (q: QuickReservation) => {
     if (q.ordererName) setOrdererName(q.ordererName);
     if (q.ordererPhone) setOrdererPhone(formatPhone(q.ordererPhone));
     if (q.channel) setChannel(q.channel);
     if (q.deliveryType) setDeliveryType(q.deliveryType);
+    applyPayment({ paid: q.paid, method: q.paymentMethod, receiptType: q.cashReceipt?.type, receiptNumber: q.cashReceipt?.number, phone: q.ordererPhone });
     // 칸에 딱 맞지 않는 나머지 — 요청 사항 (이미 적어 둔 게 있으면 아래에 이어서)
     if (q.requests) setRequests((prev) => (prev.trim() ? `${prev.trim()}\n${q.requests}` : q.requests!));
     if (q.productType || q.price) {
@@ -419,6 +448,13 @@ export default function AddReservationModal({
       if (r.ordererPhone) setOrdererPhone(formatPhone(r.ordererPhone));
       if (r.deliveryType) setDeliveryType(r.deliveryType);
       if (r.channel) setChannel(r.channel);
+      applyPayment({
+        paid: r.paid,
+        method: r.paymentMethod === "계좌이체" ? "transfer" : r.paymentMethod === "카드" ? "card" : null,
+        receiptType: r.cashReceiptType,
+        receiptNumber: r.cashReceiptNumber,
+        phone: r.ordererPhone,
+      });
       // 수령 날짜·시간 — 시간만 있으면 이미 고른 날짜(없으면 오늘)에, 날짜만 있으면 그날 영업 시작 시간으로
       const pDate = r.pickupDate && /^\d{4}-\d{2}-\d{2}$/.test(r.pickupDate) ? r.pickupDate.split("-").map(Number) : null;
       const pTime = r.pickupTime && /^\d{1,2}:\d{2}$/.test(r.pickupTime) ? r.pickupTime.split(":").map(Number) : null;
@@ -559,6 +595,21 @@ export default function AddReservationModal({
       ...(item.quantity && item.quantity > 1 ? { quantity: item.quantity } : {}),
     }));
 
+  /** 저장할 결제 방법·현금영수증 — 카드(비어 있음)로 처음부터 그대로면 칸을 아예 보내지 않는다
+   *  미결제면 결제 방법 칸이 숨겨져 있으니 원래 값을 그대로 둔다 (손님이 고른 계좌이체 주문의 '입금 대기' 등) */
+  const buildPaymentPayload = (): Record<string, unknown> => {
+    if (paidByLink || !paid) return {};
+    const wasTransfer = initialData?.payment_method === "transfer";
+    if (paymentMethod === "card") {
+      return wasTransfer ? { payment_method: null, cash_receipt_type: null, cash_receipt_number: null } : {};
+    }
+    return {
+      payment_method: "transfer",
+      cash_receipt_type: receiptType,
+      cash_receipt_number: receiptType === "신청 안 함" ? null : receiptNumber.replace(/\D/g, ""),
+    };
+  };
+
   const handleSubmit = async () => {
     const desiredDate = selectedDate
       ? `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, "0")}-${String(selectedDate.getDate()).padStart(2, "0")}`
@@ -587,6 +638,12 @@ export default function AddReservationModal({
       return;
     }
     setFieldErrors([]);
+    // 현금영수증 번호가 틀리면 저장하지 않고 그 칸으로
+    if (receiptErr) {
+      setShowReceiptError(true);
+      receiptFieldRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     setSaving(true);
     setError(null);
 
@@ -604,6 +661,7 @@ export default function AddReservationModal({
           items: itemsPayload,
           purpose: purpose === "기타" ? purposeCustom : purpose,
           paid,
+          ...buildPaymentPayload(),
           final_price: finalPrice,
           recipient_gender: recipientGender,
           recipient_age: recipientAge,
@@ -656,6 +714,7 @@ export default function AddReservationModal({
       items: itemsPayload,
       quantity: 1,
       paid,
+      ...buildPaymentPayload(),
       final_price: finalPrice,
       purpose: purpose === "기타" ? purposeCustom : purpose,
       recipient_gender: recipientGender,
@@ -1193,6 +1252,51 @@ export default function AddReservationModal({
                 </button>
               </div>
             </div>
+            {/* 결제 방법 — '결제 완료'를 골랐을 때만. 계좌이체면 현금영수증 신청을 함께 적어 둔다 (발행은 홈택스에서, 예약 상세에서 발행 완료 표시) */}
+            {!paid ? null : paidByLink ? (
+              <p className="text-xs text-gray-400">결제 링크로 카드 결제된 예약이에요. 카드 영수증이 발급돼 현금영수증 대상이 아니에요.</p>
+            ) : (
+              <div>
+                <label className={fieldLabelCls}>결제 방법</label>
+                <div className="flex p-1 rounded-xl bg-gray-100">
+                  {(["card", "transfer"] as const).map((m) => (
+                    <button key={m} type="button" onClick={() => setPaymentMethod(m)}
+                      className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${paymentMethod === m ? "bg-white text-gray-800 shadow-sm" : "text-gray-400 hover:text-gray-500"}`}>
+                      {m === "card" ? "카드·간편결제" : "계좌이체"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {paid && !paidByLink && paymentMethod === "transfer" && (
+              <div ref={receiptFieldRef}>
+                <label className={fieldLabelCls}>현금영수증</label>
+                <div className="flex p-1 rounded-xl bg-gray-100">
+                  {CASH_RECEIPT_TYPES.map((t) => (
+                    <button key={t} type="button"
+                      onClick={() => { if (t !== receiptType) { setReceiptType(t); setReceiptNumber(t === "소득공제" ? parsePhone(ordererPhone).slice(0, 11) : ""); setShowReceiptError(false); } }}
+                      className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${receiptType === t ? "bg-white text-gray-800 shadow-sm" : "text-gray-400 hover:text-gray-500"}`}>
+                      {t}
+                    </button>
+                  ))}
+                </div>
+                {receiptType !== "신청 안 함" && (
+                  <div className="mt-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={receiptType === "소득공제" ? formatPhone(receiptNumber) : formatBizNumber(receiptNumber)}
+                      onChange={(e) => setReceiptNumber(e.target.value.replace(/\D/g, "").slice(0, receiptType === "소득공제" ? 11 : 10))}
+                      placeholder={receiptType === "소득공제" ? "010-1234-5678" : "123-45-67890"}
+                      className={`${inputCls} ${showReceiptError && receiptErr ? "border-red-300" : ""}`}
+                    />
+                    <p className={`text-xs mt-1 ${showReceiptError && receiptErr ? "text-red-500" : "text-gray-400"}`}>
+                      {showReceiptError && receiptErr ? receiptErr : `${CASH_RECEIPT_HINT[receiptType]} — 저장 후 예약 상세에서 발행할 수 있어요`}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 

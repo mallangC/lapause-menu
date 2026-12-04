@@ -79,6 +79,13 @@ ${dateGuide(now)}
 - purpose(선물 용도)는 반드시 다음 중 하나로 골라: ${PURPOSES.join(", ")}
   · 생일·생신·결혼·졸업·입학·승진·개업·합격·출산 → 축하 / 기념일·100일·결혼기념일 → 기념 / 고마움·스승의 날·감사 인사 → 감사 / 병문안·조문·위로 → 위로 / 어디에도 안 맞으면 기타
   · 손님이 쓴 원문(예: "어머니 생신", "여자친구 생일선물")은 requests에 "선물 용도: 어머니 생신"처럼 남겨.
+- 결제 — 글에 적힌 것만 (말이 없으면 null):
+  · paid — "결제 완료", "입금 완료", "이체했어요", "송금했습니다"처럼 결제가 끝났다고 하면 true. 결제 전이라고 하면 false.
+  · paymentMethod — 계좌이체·입금·송금·무통장 → "계좌이체" / 카드·간편결제·결제 링크 → "카드".
+  · cashReceiptType — 현금영수증(현영)을 해 달라고 했을 때만: 개인·휴대폰 번호·소득공제 → "소득공제" / 사업자·회사·지출증빙·사업자등록번호 → "지출증빙". 종류를 말하지 않았으면 "소득공제".
+  · cashReceiptNumber — 현금영수증에 쓸 번호를 숫자만 (휴대폰 번호 또는 사업자등록번호 10자리). 번호를 따로 말하지 않았으면 null.
+  · 현금영수증을 해 달라고 했으면 paymentMethod는 "계좌이체"야 (카드 결제는 현금영수증 대상이 아니다).
+  · 계좌번호·예금주 같은 매장 계좌 안내는 어떤 칸에도 넣지 마.
 - 위 칸에 들어가지 않는 정보(희망 색감·스타일 원문, 무인 픽업 요청, 향·알레르기, 포장 요청 등)는 requests에 한 줄씩 짧게 모아.
 
 [여러 개 주문 — items]
@@ -136,6 +143,10 @@ export function reservationResponseSchema({ productTypes, moods }: Pick<Reservat
       messageCardContent: str,
       preservative: bool,
       requests: str,
+      paid: bool,
+      paymentMethod: { type: "STRING", nullable: true, enum: ["카드", "계좌이체"] },
+      cashReceiptType: { type: "STRING", nullable: true, enum: ["소득공제", "지출증빙"] },
+      cashReceiptNumber: { ...str, description: "숫자만 (휴대폰 번호 또는 사업자등록번호)" },
       // 상품마다 한 칸 — 여러 개 주문이면 칸이 여러 개
       items: {
         type: "ARRAY",
@@ -187,6 +198,14 @@ export interface ParsedReservation {
   messageCardContent: string | null;
   preservative: boolean | null;
   requests: string | null;
+  /** 결제가 끝났다고 적혀 있으면 true */
+  paid?: boolean | null;
+  /** 결제 방법 — 계좌이체·입금이면 '계좌이체' */
+  paymentMethod?: "카드" | "계좌이체" | null;
+  /** 현금영수증 신청 종류 */
+  cashReceiptType?: "소득공제" | "지출증빙" | null;
+  /** 현금영수증 번호 (숫자만) */
+  cashReceiptNumber?: string | null;
   /** 상품마다 한 칸 (여러 개 주문) — 카드 문구·메모가 상품별로 묶여 있다 */
   items?: ParsedReservationItem[] | null;
 }

@@ -12,6 +12,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Product } from "@/types";
 import { CONFIRM_NOTICE_MAX } from "@/lib/confirmNotice";
 import { FLOWER_COLOR_MAP } from "@/lib/constants";
+import { HOMETAX_URL } from "@/lib/payment";
 
 // 서버(api/reservation/[id]/status)의 ALLOWED_TRANSITIONS와 동일 — 허용 안 되는 전이는 요청 자체를 보내지 않는다.
 const ALLOWED_TRANSITIONS: Record<string, string[]> = {
@@ -42,6 +43,8 @@ interface Props {
   deleting?: boolean;
   /** 무통장 입금 입금 확인 → 결제완료로 (끝날 때까지 버튼에 로딩) */
   onMarkPaid?: (r: Reservation) => Promise<void> | void;
+  /** 현금영수증 발행 완료 표시 / 되돌리기 (끝날 때까지 버튼에 로딩) */
+  onSetCashReceiptIssued?: (r: Reservation, issued: boolean) => Promise<void> | void;
   messageCardPrice?: number;
   shoppingBagPrice?: number;
   preservativePrice?: number;
@@ -101,6 +104,7 @@ export default function ReservationDetail({
   shoppingBagPrice = 0,
   preservativePrice = 0,
   onMarkPaid,
+  onSetCashReceiptIssued,
   payLinkEnabled = false,
   companyId,
   mobileSummary = false,
@@ -270,6 +274,18 @@ export default function ReservationDetail({
   const isTransfer = r.payment_method === "transfer";
   // 입금 확인 처리 중 — 눌렀는지 모르게 멈춰 보이지 않도록 버튼에 로딩을 보여준다
   const [markingPaid, setMarkingPaid] = useState(false);
+  // 현금영수증 — 신청했는지 · 발행 완료 표시 저장 중
+  const receiptRequested = isTransfer && (r.cash_receipt_type === "소득공제" || r.cash_receipt_type === "지출증빙");
+  const [savingReceipt, setSavingReceipt] = useState(false);
+  const setReceiptIssued = async (issued: boolean) => {
+    if (!onSetCashReceiptIssued || savingReceipt) return;
+    setSavingReceipt(true);
+    try {
+      await onSetCashReceiptIssued(r, issued);
+    } finally {
+      setSavingReceipt(false);
+    }
+  };
   const productsTotal = payAmount - deliveryFeeAmount;
 
   return (
@@ -794,21 +810,82 @@ export default function ReservationDetail({
                 <span className="flex items-center gap-1.5">
                   {/* 결제 방법 — 무통장 입금만 저장되고, 비어 있으면 카드·간편결제 */}
                   <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${isTransfer ? "bg-amber-50 text-amber-700" : "bg-gray-50 text-gray-500"}`}>
-                    {isTransfer ? "무통장 입금" : "카드·간편결제"}
+                    {isTransfer ? "계좌이체" : "카드·간편결제"}
                   </span>
                   <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${r.paid ? "bg-green-50 text-green-600" : "bg-gray-100 text-gray-400"}`}>
                     {r.paid ? "결제완료" : isTransfer ? "입금 대기" : "미결제"}
                   </span>
                 </span>
               </div>
-              {isTransfer && (
+              {isTransfer && !receiptRequested && (
                 <div className="flex justify-between text-sm text-gray-600">
                   <span>현금영수증</span>
-                  <span className="text-right">
-                    {r.cash_receipt_type && r.cash_receipt_type !== "신청 안 함"
-                      ? `${r.cash_receipt_type} · ${r.cash_receipt_type === "소득공제" ? formatReceiptPhone(r.cash_receipt_number) : formatBizNo(r.cash_receipt_number)}`
-                      : "신청 안 함"}
-                  </span>
+                  <span className="text-right">신청 안 함</span>
+                </div>
+              )}
+              {/* 현금영수증 신청 — 번호·금액 복사 → 홈택스에서 발행 → '발행 완료'로 표시 (대시보드 '발행할 현금영수증'에서 빠진다) */}
+              {receiptRequested && (
+                <div className={`rounded-lg px-3 py-2.5 space-y-2 ${r.cash_receipt_issued_at ? "bg-gray-50" : r.paid ? "bg-amber-50/70" : "bg-gray-50"}`}>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-gray-600">현금영수증</span>
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
+                        r.cash_receipt_issued_at ? "bg-green-50 text-green-600" : r.paid ? "bg-amber-100 text-amber-700" : "bg-gray-100 text-gray-400"
+                      }`}
+                    >
+                      {r.cash_receipt_issued_at
+                        ? `발행 완료 ${new Date(r.cash_receipt_issued_at).getMonth() + 1}/${new Date(r.cash_receipt_issued_at).getDate()}`
+                        : r.paid ? "발행 필요" : "입금 확인 후 발행"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm text-gray-600">
+                    <span className="text-gray-400">{r.cash_receipt_type}</span>
+                    <span className="flex items-center tabular-nums">
+                      {r.cash_receipt_type === "소득공제" ? formatReceiptPhone(r.cash_receipt_number) : formatBizNo(r.cash_receipt_number)}
+                      {r.cash_receipt_number && <CopyButton text={r.cash_receipt_number} />}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm text-gray-600">
+                    <span className="text-gray-400">발행 금액</span>
+                    <span className="flex items-center tabular-nums">
+                      {payAmount.toLocaleString()}원
+                      <CopyButton text={String(payAmount)} />
+                    </span>
+                  </div>
+                  {r.paid && onSetCashReceiptIssued && (
+                    r.cash_receipt_issued_at ? (
+                      <button
+                        type="button"
+                        disabled={savingReceipt}
+                        onClick={(e) => { e.stopPropagation(); setReceiptIssued(false); }}
+                        className="w-full text-xs text-gray-400 hover:text-gray-600 underline underline-offset-2 disabled:opacity-60 py-0.5"
+                      >
+                        {savingReceipt ? "변경 중..." : "발행 완료 표시 취소"}
+                      </button>
+                    ) : (
+                      <div className="flex gap-2 pt-0.5">
+                        <a
+                          href={HOMETAX_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="flex-1 inline-flex items-center justify-center gap-1 text-sm py-2 rounded-lg border border-gray-200 bg-white text-gray-700 hover:border-gray-400 transition-colors"
+                        >
+                          홈택스 열기
+                          <svg className="w-3.5 h-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" /></svg>
+                        </a>
+                        <button
+                          type="button"
+                          disabled={savingReceipt}
+                          onClick={(e) => { e.stopPropagation(); setReceiptIssued(true); }}
+                          className="flex-1 inline-flex items-center justify-center gap-2 text-sm font-medium py-2 rounded-lg bg-gold-500 text-white hover:bg-gold-600 disabled:opacity-70 disabled:cursor-wait transition-colors"
+                        >
+                          {savingReceipt && <span className="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin" />}
+                          {savingReceipt ? "저장 중..." : "발행 완료로 표시"}
+                        </button>
+                      </div>
+                    )
+                  )}
                 </div>
               )}
               {isTransfer && !r.paid && onMarkPaid && (

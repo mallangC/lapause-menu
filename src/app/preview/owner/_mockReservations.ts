@@ -215,6 +215,21 @@ function makeMonth(year: number, month: number, todayStr: string): Reservation[]
       items,
       quantity: itemCount,
       paid: !payLinkDemo,
+      // 무통장 입금 + 현금영수증 — 6건 중 1건꼴 (난수를 더 뽑지 않아 나머지 목업 값이 바뀌지 않는다)
+      // 10월까지는 발행 완료, 11월은 아직 → 대시보드 '발행할 현금영수증'·예약 상세 '발행 완료로 표시'가 보인다
+      ...(!payLinkDemo && (i * 7 + month) % 6 === 1
+        ? (() => {
+            const type = (["소득공제", "지출증빙", "신청 안 함"] as const)[Math.floor(i / 6) % 3];
+            return {
+              payment_method: "transfer",
+              // 오늘 뒤 예약 일부는 아직 입금 전 ('입금 확인' 버튼이 보이게)
+              paid: !(date > todayStr && Math.floor(i / 6) % 2 === 0),
+              cash_receipt_type: type,
+              cash_receipt_number: type === "소득공제" ? phone.replace(/\D/g, "") : type === "지출증빙" ? `${(1000000000 + ((i * 7919 + month * 104729) % 9000000000)).toString().slice(0, 10)}` : null,
+              cash_receipt_issued_at: type !== "신청 안 함" && month <= 10 ? created.toISOString() : null,
+            };
+          })()
+        : {}),
       final_price: itemsTotal + (deliveryFee ?? 0),
       purpose: gift ? pick(PURPOSES) : "",
       recipient_gender: gift ? pick(["여성", "여성", "남성"]) : "",
