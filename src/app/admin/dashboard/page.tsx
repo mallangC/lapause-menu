@@ -56,6 +56,16 @@ export default async function OperatorDashboardPage() {
       .not("promo_code_id", "is", null),
   ]);
 
+  // 사장님이 뭘로 가입했는지 (google·kakao·email) — 로그인 계정 정보는 서버 키로만 읽을 수 있다
+  // app_metadata.provider = 처음 가입한 방법 (나중에 다른 로그인을 연결해도 그대로)
+  const signupProviderMap: Record<string, string> = {};
+  for (let page = 1; page <= 50; page++) {
+    const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error || !data) break;
+    for (const u of data.users) signupProviderMap[u.id] = (u.app_metadata?.provider as string | undefined) ?? "email";
+    if (data.users.length < 1000) break;
+  }
+
   const promoMap = Object.fromEntries((promoSubs ?? []).flatMap((s) => {
     const promo = pickPromo(s.promo);
     return promo ? [[s.company_id as string, { code: promo.code, summary: `${describeDiscount(promo)} · ${describePromoTerms(promo)}`, cyclesRemaining: s.discount_cycles_remaining as number | null }]] : [];
@@ -74,6 +84,7 @@ export default async function OperatorDashboardPage() {
     ownerName: c.owner_id ? (profileMap[c.owner_id]?.name ?? null) : null,
     ownerPhone: c.owner_id ? (profileMap[c.owner_id]?.phone_number ?? null) : null,
     ownerUserId: c.owner_id ?? null,
+    signupProvider: c.owner_id ? (signupProviderMap[c.owner_id] ?? null) : null,
     isSuspended: c.owner_id ? (profileMap[c.owner_id]?.is_suspended ?? false) : false,
     suspendReason: c.owner_id ? (profileMap[c.owner_id]?.suspend_reason ?? null) : null,
     settings: Array.isArray(c.settings) ? (c.settings[0] ?? null) : c.settings,

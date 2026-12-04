@@ -135,7 +135,7 @@ export default async function OrderStatusPage({ params }: { params: Promise<{ sl
     { label: "주문 접수", sub: transferWaiting ? "입금이 확인되면 사장님이 예약을 확정해요" : "사장님이 주문을 확인하고 있어요", at: r.created_at as string },
     { label: "예약 확정", sub: "꽃을 준비하고 있어요", at: confirmedAt },
     { label: "제작 완료", sub: isDelivery ? "곧 배송을 출발해요" : "준비가 끝났어요. 찾으러 오시면 돼요", at: madeAt },
-    { label: isDelivery ? "배송 출발" : "픽업 완료", sub: isDelivery ? "기사님이 받는 분께 전달하고 있어요" : "찾아가 주셔서 감사해요", at: doneAt },
+    { label: isDelivery ? "배송 출발" : "픽업 완료", sub: isDelivery ? "기사님께 전달했어요" : "좋은 선물 되세요", at: doneAt },
   ];
 
   // 모바일은 좌우 끝까지 (카드 사이 바탕색이 구분선처럼), PC는 둥근 카드
@@ -222,12 +222,13 @@ export default async function OrderStatusPage({ params }: { params: Promise<{ sl
         {photos.length > 0 && (
           <div className={card}>
             <p className="text-sm font-semibold text-gray-900 mb-1">완성 사진</p>
-            <div className="grid grid-cols-2 gap-2">
+            {/* 한 장이면 칸 전체로 크게, 여러 장이면 두 줄씩 */}
+            <div className={`grid gap-2 ${photos.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
               {photos.map((p, i) => (
                 <div key={p.id} className="space-y-1.5">
                   {/* 누르면 다른 페이지로 가지 않게 그냥 사진으로 (저장은 아래 버튼) */}
                   <div className="relative w-full aspect-[4/5] rounded-xl overflow-hidden bg-beige-100">
-                    <StoreImage thumb src={p.image_url} alt={`완성 사진 ${i + 1}`} fill sizes="200px" className="object-cover" />
+                    <StoreImage thumb={photos.length > 1} src={p.image_url} alt={`완성 사진 ${i + 1}`} fill sizes={photos.length === 1 ? "480px" : "200px"} className="object-cover" />
                   </div>
                   <PhotoSaveButton url={p.image_url} name={`${companyName}_${i + 1}.jpg`} />
                 </div>

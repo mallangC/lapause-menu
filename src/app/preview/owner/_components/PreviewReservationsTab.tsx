@@ -495,7 +495,7 @@ export default function PreviewReservationsTab({ allReservations, setAllReservat
                 </svg>
               </button>
             </div>
-            <div className="overflow-y-auto px-4 py-4">
+            <div className="overflow-y-auto px-4 pt-4">
               <PreviewReservationDetail
                 key={mobileDetailReservation.id}
                 r={mobileDetailReservation}

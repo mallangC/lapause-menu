@@ -519,6 +519,11 @@ export default function PreviewReservationDetail({
           </div>
         )}
 
+        {/* 모바일 상세 — 취소된 예약만 날짜 줄 아래 회색 띠로 알린다 (완료는 목록에서 알고 누르므로 따로 표시 안 함) */}
+        {mobileSummary && r.status === "취소" && (
+          <div className="rounded-xl py-2.5 text-center text-sm font-medium bg-gray-100 text-gray-500">취소된 예약이에요</div>
+        )}
+
         {/* 섹션 카드들 */}
         <FlatSectionContext.Provider value={mobileSummary}>
         <div className="flex gap-3">
@@ -895,9 +900,22 @@ export default function PreviewReservationDetail({
             ...(r.status === "준비중" ? [{ status: "픽업/배송완료", label: `바로 ${doneLabel}` }] : []),
             ...(r.status !== "취소" ? [{ status: "취소", label: "예약 취소", danger: true }] : []),
           ];
+          // 완료·취소된 예약 — 더 누를 단계가 없으니 고정 줄을 두지 않는다. 완료된 예약의 취소는 드물어 본문 맨 끝에 작게
+          if (!nextStep) return (
+            <div className="pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] text-center">
+              {r.status !== "취소" && (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); handleStatusChange("취소"); }}
+                  className="px-2 py-1.5 rounded-lg text-xs text-red-400 active:bg-red-50 disabled:opacity-50"
+                >
+                  예약 취소
+                </button>
+              )}
+            </div>
+          );
           return (
-            <div className="sticky bottom-0 z-10 -mx-4 -mb-4 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] bg-white border-t border-gray-100 space-y-2" data-coach={r.status === "미확인" ? "rv-confirm" : "rv-status"}>
-              {nextStep ? (
+            <div className="sticky bottom-0 z-10 -mx-4 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] bg-white border-t border-gray-100 space-y-2" data-coach={r.status === "미확인" ? "rv-confirm" : "rv-status"}>
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); handleStatusChange(nextStep.status); }}
@@ -905,11 +923,6 @@ export default function PreviewReservationDetail({
                 >
                   {nextStep.label}
                 </button>
-              ) : (
-                <p className="h-12 flex items-center justify-center text-sm font-medium text-gray-400">
-                  {r.status === "취소" ? "취소된 예약이에요" : "✓ 완료된 예약이에요"}
-                </p>
-              )}
               {others.length > 0 && (
                 <div className="flex items-center justify-center gap-1 text-sm">
                   {others.map((o, i) => (

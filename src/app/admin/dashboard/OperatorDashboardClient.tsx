@@ -25,6 +25,8 @@ interface Company {
   ownerName: string | null;
   ownerPhone: string | null;
   ownerUserId: string | null;
+  /** 사장님이 처음 가입한 방법 — google · kakao · email */
+  signupProvider: string | null;
   isSuspended: boolean;
   suspendReason: string | null;
   is_demo?: boolean;
@@ -440,6 +442,7 @@ export default function OperatorDashboardClient({ companies, reservations, produ
               ownerName: c.ownerName,
               ownerPhone: c.ownerPhone,
               ownerUserId: c.ownerUserId,
+              signupProvider: c.signupProvider,
               isSuspended: c.isSuspended,
               suspendReason: c.suspendReason,
               operatorMemo: c.operator_memo,
