@@ -84,9 +84,16 @@ export default function WeekStrip({
               aria-pressed={isSelected}
               aria-label={`${m}월 ${day}일 예약 ${total}건${unconfirmed ? ` (미확인 ${unconfirmed}건)` : ""}`}
             >
-              {/* 고른 날 — 안쪽 금색 테두리 + 위 굵은 띠로 '눌렸다'가 보이게 */}
+              {/* 고른 날 — 안쪽 금색 테두리 + 위 굵은 띠로 '눌렸다'가 보이게
+                  맨 앞·맨 뒤 칸은 박스 모서리(rounded-xl 12px - 테두리 1px = 11px)와 같은 곡선으로 깎아 테두리가 잘려 보이지 않게
+                  (맨 뒤 칸은 좁을 때 5번째, 넓을 때 7번째) */}
               {isSelected && (
-                <span className="pointer-events-none absolute inset-0 ring-2 ring-inset ring-gold-500" aria-hidden>
+                <span
+                  className={`pointer-events-none absolute inset-0 overflow-hidden ring-2 ring-inset ring-gold-500 ${i === 0 ? "rounded-l-[11px]" : ""} ${
+                    i === MOBILE_DAYS - 1 ? "rounded-r-[11px] @xl:rounded-r-none" : i === WEEK_STRIP_DAYS - 1 ? "rounded-r-[11px]" : ""
+                  }`}
+                  aria-hidden
+                >
                   <span className="absolute inset-x-0 top-0 h-[3px] bg-gold-500" />
                 </span>
               )}

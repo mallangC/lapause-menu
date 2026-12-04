@@ -19,8 +19,8 @@ export default function PreviewReservationSettingsTab({ onNotice, onGoToOrderSet
   const [messageCardPrice, setMessageCardPrice] = useState(formatMoney("2000"));
   const [shoppingBagEnabled, setShoppingBagEnabled] = useState(true);
   const [shoppingBagPrice, setShoppingBagPrice] = useState(formatMoney("2000"));
-  const [preservativeEnabled, setPreservativeEnabled] = useState(false);
-  const [preservativePrice, setPreservativePrice] = useState("");
+  const [preservativeEnabled, setPreservativeEnabled] = useState(true);
+  const [preservativePrice, setPreservativePrice] = useState(formatMoney("3000"));
   const [consultNotice, setConsultNotice] = useState("생화 특성상 원하시는 색감을 정확히 지정해 드리기 어려워요.\n계절에 맞는 가장 예쁜 꽃으로, 고르신 분위기에 맞춰 정성껏 제작해 드릴게요.");
   const [deliveryEnabled, setDeliveryEnabled] = useState(true);
   const [showDeliveryFeeWarning, setShowDeliveryFeeWarning] = useState(false);

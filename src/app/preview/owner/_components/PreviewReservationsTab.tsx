@@ -12,7 +12,7 @@ import PreviewReservationDetail from "./PreviewReservationDetail";
 import PreviewAddReservationModal from "./PreviewAddReservationModal";
 import PreviewCustomerProfileModal from "./PreviewCustomerProfileModal";
 import { RV_ADD_EVENT, RV_CLOSE_EVENT, RV_OPEN_EVENT, RV_PROFILE_EVENT, RV_RESET_EVENT } from "../ReservationsCoach";
-import { MOCK_CUSTOMER_MEMOS, MOCK_MESSAGE_CARD_PRICE, MOCK_SHOPPING_BAG_PRICE, PREVIEW_TODAY } from "../_mockReservations";
+import { MOCK_CUSTOMER_MEMOS, MOCK_MESSAGE_CARD_PRICE, MOCK_PRESERVATIVE_PRICE, MOCK_SHOPPING_BAG_PRICE, PREVIEW_TODAY } from "../_mockReservations";
 
 const ACTION_WIDTH = 116;
 
@@ -132,12 +132,12 @@ export default function PreviewReservationsTab({ allReservations, setAllReservat
   const [itemStatusPopover, setItemStatusPopover] = useState<{ reservationId: string; itemIdx: number; x: number; y: number } | null>(null);
   const messageCardPrice = MOCK_MESSAGE_CARD_PRICE;
   const shoppingBagPrice = MOCK_SHOPPING_BAG_PRICE;
-  const preservativePrice = 0;
-  // 예약 목록 추가 옵션 칸 — 판매 설정에서 활성화한 옵션만 (실제 화면과 같다). 미리보기 매장은 쇼핑백·메시지카드 활성화, 수명연장제 비활성화
+  const preservativePrice = MOCK_PRESERVATIVE_PRICE;
+  // 예약 목록 추가 옵션 칸 — 판매 설정에서 활성화한 옵션만 (실제 화면과 같다). 미리보기 매장은 쇼핑백·메시지카드·수명연장제 모두 활성화
   const optionCols = ([
     { key: "shopping_bag", label: "쇼핑백", on: true },
     { key: "message_card", label: "메시지카드", on: true },
-    { key: "preservative", label: "수명연장제", on: false },
+    { key: "preservative", label: "수명연장제", on: true },
   ] as const).filter((c) => c.on);
   const optionBadge = (val?: string | null) =>
     val && val !== "없음" ? (
@@ -444,6 +444,8 @@ export default function PreviewReservationsTab({ allReservations, setAllReservat
           messageCardPrice={messageCardPrice}
           shoppingBagEnabled
           shoppingBagPrice={shoppingBagPrice}
+          preservativeEnabled
+          preservativePrice={preservativePrice}
         />
       )}
 
@@ -763,6 +765,14 @@ export default function PreviewReservationsTab({ allReservations, setAllReservat
                             </svg>
                           </span>
                         )}
+                        {/* 수명연장제 (비커 아이콘) — 실제 화면과 같음 */}
+                        {!isCancelled && r.items?.some((item) => item.preservative && item.preservative !== "없음") && (
+                          <span style={{ color: "#22c55e" }} title="수명연장제">
+                            <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 0 1-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 0 1 4.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0 1 12 15a9.065 9.065 0 0 0-6.23-.693L5 14.5m14.8.8 1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0 1 12 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5" />
+                            </svg>
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -776,14 +786,15 @@ export default function PreviewReservationsTab({ allReservations, setAllReservat
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-200 text-center">
-                  <th className="pb-2 font-medium text-gray-400 whitespace-nowrap"></th>
-                  <th className="pb-2 pr-3 font-medium text-gray-400 whitespace-nowrap">픽업/배송 희망</th>
-                  <th className="pb-2 pr-3 font-medium text-gray-400 whitespace-nowrap">예약자</th>
-                  <th className="pb-2 pr-3 font-medium text-gray-400 whitespace-nowrap">수령방법</th>
+                  <th className="pb-2 font-medium text-gray-400 whitespace-nowrap w-[80px]"></th>
+                  <th className="pb-2 pr-3 font-medium text-gray-400 whitespace-nowrap w-[96px]">픽업/배송 희망</th>
+                  <th className="pb-2 pr-3 font-medium text-gray-400 whitespace-nowrap w-[128px]">예약자</th>
+                  <th className="pb-2 pr-3 font-medium text-gray-400 whitespace-nowrap w-[76px]">수령방법</th>
+                  {/* 상품명 — 너비를 정하지 않아 남는 공간을 이 칸이 가져간다 (나머지 칸은 내용 크기에 맞춘 고정 너비) */}
                   <th className="pb-2 pr-3 font-medium text-gray-400">상품명</th>
                   {/* 추가 옵션 — 판매 설정에서 활성화한 것만 칸으로 */}
                   {optionCols.map((c) => (
-                    <th key={c.key} className="pb-2 pr-3 font-medium text-gray-400 whitespace-nowrap">{c.label}</th>
+                    <th key={c.key} className="pb-2 pr-3 font-medium text-gray-400 whitespace-nowrap w-[80px]">{c.label}</th>
                   ))}
                   <th className="pb-2 font-medium text-gray-400 w-6" />
                 </tr>

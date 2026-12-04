@@ -69,6 +69,7 @@ export function makeMockProductList(): Product[] {
 // 옵션 가격 (사장님 화면 목업 매장 설정과 같은 값)
 export const MOCK_MESSAGE_CARD_PRICE = 2000;
 export const MOCK_SHOPPING_BAG_PRICE = 2000;
+export const MOCK_PRESERVATIVE_PRICE = 3000;
 
 const NAMES = [
   "김민지", "이서준", "박지은", "최유나", "정하윤", "강도윤", "조수아", "윤지호", "장서연", "임하준",
@@ -166,7 +167,8 @@ function makeMonth(year: number, month: number, todayStr: string): Reservation[]
         message_card: card ? "추가" : "없음",
         message_card_content: card ? pick(CARD_MESSAGES) : null,
         shopping_bag: chance(0.35) ? "추가" : "없음",
-        preservative: "없음",
+        // 수명연장제 — 4건 중 1건꼴. 난수를 더 뽑지 않아 나머지 목업 값이 바뀌지 않는다
+        preservative: (i * 3 + k) % 4 === 1 ? "추가" : "없음",
         memo: null,
         product_id: p.id,
       });
@@ -175,7 +177,7 @@ function makeMonth(year: number, month: number, todayStr: string): Reservation[]
     const delivery = chance(0.35);
     const deliveryFee = delivery ? pick([5000, 7000, 10000]) : null;
     const itemsTotal = items.reduce(
-      (s, it) => s + it.price + (it.message_card === "추가" ? MOCK_MESSAGE_CARD_PRICE : 0) + (it.shopping_bag === "추가" ? MOCK_SHOPPING_BAG_PRICE : 0),
+      (s, it) => s + it.price + (it.message_card === "추가" ? MOCK_MESSAGE_CARD_PRICE : 0) + (it.shopping_bag === "추가" ? MOCK_SHOPPING_BAG_PRICE : 0) + (it.preservative === "추가" ? MOCK_PRESERVATIVE_PRICE : 0),
       0,
     );
     const orderPath = itemCount > 1 ? "cart" : pick(["recommend", "recommend", "product_detail", "cart", "manual"] as const);

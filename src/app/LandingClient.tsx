@@ -77,7 +77,7 @@ function FaqItem({ q, a, isLast = false }: { q: string; a: string; isLast?: bool
 // ────────────────────────────────────────────────
 // Main Page
 // ────────────────────────────────────────────────
-const hero = { tag: "꽃집 상담 & 예약", headline: "상담 시간은 줄이고\n예약은 편리하게", sub: "링크 하나로 손님 상담부터\n예약·결제까지 끝내요.", bg: "/landing/hero-menu.webp" };
+const hero = { headline: "상담 시간은 줄이고\n예약은 편리하게", sub: "링크 하나로 손님 상담부터\n예약·결제까지 끝내요.", bg: "/landing/hero-menu.webp" };
 
 const capabilities = [
   { title: "맞춤 상담", desc: "손님이 대화하듯 고르면 주문서까지 정리돼요.", img: "/landing/cap-order.webp", mobileImg: "/landing/cap-order-m.webp" },
@@ -285,17 +285,8 @@ export default function Landing() {
         </div>
 
         {/* 콘텐츠 */}
+        {/* 제목 위 캡슐 라벨('꽃집 상담 & 예약')은 뺐다 — 제목과 같은 말을 반복하고 템플릿 느낌이 나서 */}
         <div className="relative z-10 w-full flex flex-col items-center text-center px-6 py-28">
-          <div
-            className="inline-block text-[13px] tracking-[0.2em] uppercase mb-6 px-3 py-1 rounded-full"
-            style={{
-              color: "rgba(201,169,110,0.95)",
-              border: "1px solid rgba(201,169,110,0.35)",
-            }}
-          >
-            {hero.tag}
-          </div>
-
           <h1
             className="text-[clamp(2.8rem,8vw,5.5rem)] leading-[1.12] font-semibold not-italic mb-6"
             style={{ color: "white", whiteSpace: "pre-line" }}
@@ -356,7 +347,6 @@ export default function Landing() {
                   filter: `blur(${(1 - solutionOpacity) * 8}px)`,
                 }}
               >
-                <p className="text-[12px] tracking-[0.25em] uppercase mb-4 font-medium" style={{ color: "#c9a96e" }}>Solution</p>
                 <h2 className="font-semibold text-center" style={{ fontSize: "clamp(2rem,5vw,3.2rem)", color: "#2c2416", lineHeight: 1.2 }}>
                   상담은 플로에이드가<br />대신 해드릴게요
                 </h2>
@@ -368,7 +358,6 @@ export default function Landing() {
                   className="text-center mb-5 sm:mb-8"
                   style={{ opacity: painTitleOpacity, transform: `translateY(${flyProgress * -24}px)` }}
                 >
-                  <p className="text-[12px] tracking-[0.25em] uppercase mb-3 font-medium" style={{ color: "#c9a96e" }}>Pain Point</p>
                   <h2 className="font-semibold" style={{ fontSize: "clamp(1.4rem,4vw,2.6rem)", color: "#2c2416", lineHeight: 1.2 }}>
                     꽃집 사장님들의 상담 고민
                   </h2>
@@ -437,7 +426,6 @@ export default function Landing() {
                 </div>
                 <div className="relative z-10 w-full max-w-300 mx-auto px-6 md:px-8 pt-28 pb-10 md:py-28 grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-20 items-center">
                   <div>
-            <p className="text-[11px] md:text-[12px] tracking-[0.3em] uppercase mb-3 md:mb-5 font-medium" style={{ color: "#c9a96e" }}>맞춤 상담</p>
             <h2 className="font-semibold text-white leading-[1.15] mb-3 md:mb-6" style={{ fontSize: "clamp(1.5rem,4.5vw,3.4rem)", whiteSpace: "pre-line" }}>{"사장님 대신\n상담해 드려요"}</h2>
             <p className="text-[13px] md:text-[15px] leading-relaxed mb-4 md:mb-8" style={{ color: "rgba(255,255,255,0.45)" }}>
               어떤 날 드릴 꽃인지, 어떤 분위기인지, 얼마에 맞출지 — 매번 묻던 질문을 대화로 대신 묻고 주문서까지 정리해요.
@@ -477,7 +465,6 @@ export default function Landing() {
         </div>
         <div className="relative z-10 max-w-[1200px] mx-auto px-6 md:px-8 w-full pt-28 pb-10 md:py-28 grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-20 items-center">
           <FadeIn>
-                    <p className="text-[11px] md:text-[12px] tracking-[0.3em] uppercase mb-3 md:mb-5 font-medium" style={{ color: "#c9a96e" }}>전자 메뉴판</p>
                     <h2 className="font-semibold leading-[1.15] mb-3 md:mb-6" style={{ fontSize: "clamp(1.5rem,4.5vw,3.4rem)", color: "#2c2416", whiteSpace: "pre-line" }}>{"\"사진 더 보내주세요\"\n이 질문이 사라져요"}</h2>
                     <p className="text-[13px] md:text-[15px] leading-relaxed mb-4 md:mb-8 text-neutral-500">
                       사진·가격·설명을 한 번 올려두면, 손님이 링크에서 직접 보고 골라요. 사진을 찾아 보내는 상담이 필요 없어요.
@@ -544,7 +531,6 @@ export default function Landing() {
           {/* 텍스트 */}
           <FadeIn>
             <div className="max-w-xl mb-10 md:mb-14">
-              <p className="text-[11px] md:text-[12px] tracking-[0.3em] uppercase mb-3 md:mb-5 font-medium" style={{ color: "#c9a96e" }}>예약 관리</p>
               <h2 className="font-semibold text-white leading-[1.15] mb-3 md:mb-5" style={{ fontSize: "clamp(1.5rem,4.5vw,3.4rem)", whiteSpace: "pre-line" }}>{"상담 끝난 주문은\n한눈에 정리돼요"}</h2>
               <p className="text-[13px] md:text-[15px] leading-relaxed mb-4 md:mb-6" style={{ color: "rgba(255,255,255,0.45)" }}>
                 상담에서 받은 내용이 그대로 예약에 남아요. 다시 물어볼 필요 없이 확정 버튼 하나면 손님 카카오톡으로 알림이 가요.
@@ -582,7 +568,7 @@ export default function Landing() {
                 {/* 이번 달 예약 통계 뱃지 — 이미지 좌하단 */}
                 <div className="badge-stats" style={{ position: "absolute", bottom: 44, left: 20, zIndex: 10, background: "rgba(20,15,10,0.7)", border: "1px solid rgba(255,255,255,0.15)", backdropFilter: "blur(12px)", borderRadius: 14, padding: "12px 18px", animation: "floatY 5s ease-in-out infinite 1.5s" }}>
                   <div style={{ fontSize: 11, color: "rgba(255,255,255,0.4)", marginBottom: 4 }}>이번 달 예약</div>
-                  <div style={{ fontSize: 26, fontWeight: 700, color: "white", lineHeight: 1 }}>28건</div>
+                  <div style={{ fontSize: 26, fontWeight: 700, color: "white", lineHeight: 1 }}>79건</div>
                   <div style={{ fontSize: 11, marginTop: 6, color: "#22c55e" }}>▲ 전월 대비 +12%</div>
                 </div>
               </div>
@@ -595,7 +581,6 @@ export default function Landing() {
       <section id="기능" className="pt-20 pb-16 bg-white" style={{ scrollMarginTop: 64 }}>
         <div className="max-w-6xl mx-auto px-6 mb-10 text-center">
           <FadeIn>
-            <p className="text-[13px] tracking-[0.2em] uppercase text-neutral-400 mb-3">Features</p>
             <h2 className="text-[clamp(1.8rem,4vw,2.8rem)] font-semibold not-italic text-neutral-900 leading-tight">
               상담을 줄여주는 도구들
             </h2>
@@ -679,7 +664,6 @@ export default function Landing() {
       <section id="효과" className="py-24 bg-white">
         <div className="max-w-5xl mx-auto px-6">
           <FadeIn className="text-center mb-14">
-            <p className="text-[13px] tracking-[0.2em] uppercase text-neutral-400 mb-3">Before / After</p>
             <h2 className="text-[clamp(1.8rem,4vw,2.8rem)] font-semibold not-italic leading-tight" style={{ color: "#2c2416" }}>
               상담이 이렇게 줄어듭니다
             </h2>
@@ -713,7 +697,7 @@ export default function Landing() {
             <div className="grid md:grid-cols-2 gap-4">
               {/* Before */}
               <div className="rounded-2xl border border-neutral-200 p-7" style={{ background: "#fafafa" }}>
-                <p className="text-[11px] font-semibold tracking-widest uppercase text-neutral-400 mb-5">지금 방식</p>
+                <p className="text-[13px] font-semibold text-neutral-400 mb-5">지금 방식</p>
                 <ul className="space-y-4">
                   {[
                     "카카오톡으로 상품 사진 일일이 전송",
@@ -732,7 +716,7 @@ export default function Landing() {
 
               {/* After */}
               <div className="rounded-2xl border p-7" style={{ background: "#18130e", borderColor: "#2c2416" }}>
-                <p className="text-[11px] font-semibold tracking-widest uppercase mb-5" style={{ color: "rgba(201,169,110,0.7)" }}>Flo.Aide 사용 후</p>
+                <p className="text-[13px] font-semibold mb-5" style={{ color: "rgba(201,169,110,0.7)" }}>Flo.Aide 사용 후</p>
                 <ul className="space-y-4">
                   {[
                     "상품 사진·가격은 메뉴판에서 바로 확인",
@@ -757,7 +741,6 @@ export default function Landing() {
       <section id="사용 방법" className="py-24" style={{ background: "#18130e", scrollMarginTop: 64 }}>
         <div className="max-w-5xl mx-auto px-6">
           <FadeIn className="text-center mb-16">
-            <p className="text-[13px] tracking-[0.2em] uppercase mb-4" style={{ color: "rgba(201,169,110,0.7)" }}>How it works</p>
             <h2 className="text-[clamp(1.8rem,4vw,2.8rem)] font-semibold not-italic text-white leading-tight">
               가입하고 상품 올리면<br />바로 준비 완료
             </h2>
@@ -789,7 +772,6 @@ export default function Landing() {
       <section id="요금제" className="py-24 bg-white" style={{ scrollMarginTop: 64 }}>
         <div className="max-w-4xl mx-auto px-6">
           <FadeIn className="text-center mb-14">
-            <p className="text-[13px] tracking-[0.2em] uppercase text-neutral-400 mb-3">Pricing</p>
             <h2 className="text-[clamp(1.8rem,4vw,2.8rem)] font-semibold not-italic leading-tight" style={{ color: "#2c2416" }}>
               합리적인 요금제
             </h2>
@@ -798,7 +780,7 @@ export default function Landing() {
           {/* 첫 달 무료 배너 */}
           <FadeIn>
             <div className="rounded-2xl mb-6 py-5 px-6 text-center" style={{ background: "linear-gradient(135deg, #2c2416 0%, #18130e 100%)" }}>
-              <p className="text-[15px] font-semibold tracking-widest uppercase mb-1.5" style={{ color: "#c9a96e" }}>첫 1개월 무료 체험</p>
+              <p className="text-[15px] font-semibold mb-1.5" style={{ color: "#c9a96e" }}>첫 1개월 무료 체험</p>
               <p className="text-[16px]" style={{ color: "rgba(255,255,255,0.7)" }}>카드 등록 없이 가입만 하면 30일, 모든 기능을 무료로 이용해 보세요</p>
             </div>
           </FadeIn>
@@ -878,7 +860,6 @@ export default function Landing() {
       <section id="Q&A" className="py-24 bg-white" style={{ scrollMarginTop: 64 }}>
         <div className="max-w-3xl mx-auto px-6">
           <FadeIn className="mb-12">
-            <p className="text-[13px] tracking-[0.2em] uppercase text-neutral-400 mb-3">Q&A</p>
             <h2 className="text-[clamp(1.8rem,4vw,2.8rem)] font-semibold not-italic leading-tight" style={{ color: "#2c2416" }}>
               자주 묻는 질문
             </h2>
@@ -894,9 +875,6 @@ export default function Landing() {
       {/* ── FINAL CTA ── */}
       <section className="py-28 text-center" style={{ background: "#18130e" }}>
         <FadeIn>
-          <p className="text-[15px] tracking-[0.2em] uppercase mb-6" style={{ color: "rgba(201,169,110,0.7)" }}>
-            지금 바로
-          </p>
           <h2
             className="text-[clamp(2rem,5vw,3.5rem)] font-semibold not-italic text-white leading-tight mb-4"
           >

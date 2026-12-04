@@ -15,7 +15,7 @@ export const MOCK_SETTINGS = {
   delivery_enabled: true,
   message_card_enabled: true,
   shopping_bag_enabled: true,
-  preservative_enabled: false,
+  preservative_enabled: true,
   mail_order_number: "2026-서울강남-01234",
   sold_count: 128,
   company_phone: "02-123-4567",

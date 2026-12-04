@@ -48,13 +48,11 @@ export default function ChannelLogo({ channel, muted = false, className = "" }: 
         </span>
       );
     case "당근":
-      // 당근 — 주황 바탕에 흰 당근
+      // 당근 — 공식 로고 (public/danggeun.png, 세로로 긴 투명 배경) 비율 그대로 상자 높이에 맞춘다
       return (
-        <span {...common} className={`${BOX} bg-[#FF6F0F] ${dim} ${className}`}>
-          <svg viewBox="0 0 24 24" className="w-3 h-3" aria-hidden>
-            <path fill="#fff" d="M14.6 9.4c-1.6-1.6-4.1-1.5-5.6.2L3.2 19.1c-.6.9.4 1.9 1.3 1.3l9.5-5.8c1.7-1.5 1.8-4 .2-5.6l.4.4Z" />
-            <path fill="#fff" d="M15.2 8.8c.3-1.9 1.4-3.6 3.2-4.6.3-.2.7 0 .7.4-.1 1.4-.6 2.6-1.5 3.6 1-.2 2.1-.1 3.1.4.4.2.4.6.1.9-1.3 1.2-3.1 1.6-4.8 1.1l-.8-1.8Z" />
-          </svg>
+        <span {...common} className={`${BOX} ${dim} ${className}`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/danggeun.png" alt="" className="h-full w-auto object-contain" />
         </span>
       );
     case "워크인":

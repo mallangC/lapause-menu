@@ -1039,14 +1039,15 @@ export default function ReservationsTab({ companyId, allReservations, setAllRese
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-200 text-center">
-                  <th className="pb-2 font-medium text-gray-400 whitespace-nowrap"></th>
-                  <th className="pb-2 pr-3 font-medium text-gray-400 whitespace-nowrap">픽업/배송 희망</th>
-                  <th className="pb-2 pr-3 font-medium text-gray-400 whitespace-nowrap">예약자</th>
-                  <th className="pb-2 pr-3 font-medium text-gray-400 whitespace-nowrap">수령방법</th>
+                  <th className="pb-2 font-medium text-gray-400 whitespace-nowrap w-[80px]"></th>
+                  <th className="pb-2 pr-3 font-medium text-gray-400 whitespace-nowrap w-[96px]">픽업/배송 희망</th>
+                  <th className="pb-2 pr-3 font-medium text-gray-400 whitespace-nowrap w-[128px]">예약자</th>
+                  <th className="pb-2 pr-3 font-medium text-gray-400 whitespace-nowrap w-[76px]">수령방법</th>
+                  {/* 상품명 — 너비를 정하지 않아 남는 공간을 이 칸이 가져간다 (나머지 칸은 내용 크기에 맞춘 고정 너비) */}
                   <th className="pb-2 pr-3 font-medium text-gray-400">상품명</th>
                   {/* 추가 옵션 — 판매 설정에서 활성화한 것만 칸으로 */}
                   {optionCols.map((c) => (
-                    <th key={c.key} className="pb-2 pr-3 font-medium text-gray-400 whitespace-nowrap">{c.label}</th>
+                    <th key={c.key} className="pb-2 pr-3 font-medium text-gray-400 whitespace-nowrap w-[80px]">{c.label}</th>
                   ))}
                   <th className="pb-2 font-medium text-gray-400 w-6" />
                 </tr>
