@@ -2,9 +2,9 @@
 // 확정 알림톡의 📌 예약 확인 정보 바로 아래 #{안내사항} 칸으로 간다 — 비우면 그 줄이 통째로 빠진다
 
 /** 안내 사항 최대 글자 수 */
-export const CONFIRM_NOTICE_MAX = 100;
+export const CONFIRM_NOTICE_MAX = 200;
 
-/** 저장·발송 전에 다듬기 — 앞뒤 공백 제거, 100자까지 (비면 null) */
+/** 저장·발송 전에 다듬기 — 앞뒤 공백 제거, 200자까지 (비면 null) */
 export function cleanConfirmNotice(v: unknown): string | null {
   if (typeof v !== "string") return null;
   const t = v.trim().slice(0, CONFIRM_NOTICE_MAX);
