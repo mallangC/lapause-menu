@@ -240,6 +240,8 @@ export function PickupTimeSection(p: {
   day: { closed?: boolean; open: string; close: string } | null;
   dateSelected: boolean;
   hasSlots: boolean;
+  /** 실제로 고를 수 있는 첫 시간 — 준비 시간·영업시간 외 주문(오픈 후 N시간)으로 밀리면 오픈 대신 이 시간을 보여 준다 */
+  from?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -248,7 +250,7 @@ export function PickupTimeSection(p: {
         수령 시간 <span className="text-red-400">*</span>
         {p.day && !p.day.closed && (
           <span className="text-xs font-normal text-gray-400">
-            예약 가능 시간 · {p.day.open}~{p.day.close}
+            예약 가능 시간 · {p.from && p.from > p.day.open ? p.from : p.day.open}~{p.day.close}
           </span>
         )}
         {p.error && <span className="text-xs font-normal">— 시간을 선택해주세요</span>}

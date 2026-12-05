@@ -1225,7 +1225,7 @@ export default function PreviewConsultClient({ logoNode, slug, companyName, logo
                     <div ref={s4RefTime} className="bg-white px-4 py-4 space-y-3" data-coach="consult4-time">
                       <h3 className={`text-sm font-medium flex items-center gap-2 pb-3 border-b ${s4fe.time ? "text-red-500 border-red-200" : "text-gray-700 border-gray-100"}`}>
                         수령 희망 시간 <span className="text-red-400">*</span>
-                        {day && <span className="text-xs font-normal text-gray-400">예약 가능 시간 · {day.open}~{day.close}</span>}
+                        {day && <span className="text-xs font-normal text-gray-400">예약 가능 시간 · {slots[0] && slots[0] > day.open ? slots[0] : day.open}~{day.close}</span>}
                         {s4fe.time && <span className="text-xs font-normal">— 시간을 선택해주세요</span>}
                       </h3>
                       {!selectedDate ? (

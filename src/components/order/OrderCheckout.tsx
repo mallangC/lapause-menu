@@ -370,7 +370,7 @@ export default function OrderCheckout(props: OrderCheckoutProps) {
             {photoNoColorNotice && <PhotoOrderColorNotice />}
           </PickupDateSection>
 
-          <PickupTimeSection refEl={refTime} error={fe.time} day={day} dateSelected={!!selectedDate} hasSlots={slots.length > 0 || extraSlots.length > 0}>
+          <PickupTimeSection refEl={refTime} error={fe.time} day={day} dateSelected={!!selectedDate} hasSlots={slots.length > 0 || extraSlots.length > 0} from={slots[0]}>
             {/* 영업시간·영업시간 외 시간을 한 격자에 합쳐서 (영업시간 외는 점선) */}
             <TimeSlotGrid
               slots={slots}
