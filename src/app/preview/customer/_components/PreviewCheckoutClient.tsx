@@ -14,6 +14,7 @@ import GiftInfoStep, { EMPTY_GIFT_INFO, OrderStepBar, giftInfoText, type GiftInf
 import type { CartItem } from "@/hooks/useCart";
 import { formatPhone, parsePhone } from "@/lib/format";
 import { resolveDayHours, type DateOverrides } from "@/lib/businessHours";
+import { openLeadHoursFor, openLeadStart } from "@/lib/openLead";
 
 interface DayHours { closed: boolean; open: string; close: string; }
 
@@ -344,7 +345,9 @@ export default function PreviewCheckoutClient({
   const timeSlots: string[] = [];
   if (selectedDate && dayInfo && !dayInfo.closed && !leadOverflow) {
     const [openH, openM] = dayInfo.open.split(":").map(Number);
-    const startTotal = Math.max(minH * 60 + minM, openH * 60 + openM);
+    // 영업시간 외 주문 — 다음 영업일은 오픈 + N시간부터 (실제 화면 useOrderCheckout 과 같은 규칙)
+    const openStart = openLeadStart(now, selectedDate, Math.max(0, ...checkedItems.map((i) => openLeadHoursFor(minLeadTimes, i.product_type))), businessHours, dateOverrides, closedDates);
+    const startTotal = Math.max(minH * 60 + minM, openH * 60 + openM, openStart === null ? 0 : Math.ceil(openStart / 30) * 30);
     const maxTotal = maxH * 60 + maxM;
     for (let t = startTotal; t <= maxTotal; t += 30) {
       timeSlots.push(`${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`);

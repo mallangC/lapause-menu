@@ -13,6 +13,7 @@ import "react-datepicker/dist/react-datepicker.css";
 import { Product } from "@/types";
 import { FLOWER_COLOR_MAP, MESSAGE_CARD_MAX, MOODS } from "@/lib/constants";
 import { resolveDayHours, type DateOverrides } from "@/lib/businessHours";
+import { openLeadHoursFor, openLeadStart } from "@/lib/openLead";
 import PreviewFlowerNotice from "./PreviewFlowerNotice";
 import PreviewStoreHeader from "./PreviewStoreHeader";
 import PreviewPolicyLink from "./PreviewPolicyLink";
@@ -1212,7 +1213,9 @@ export default function PreviewConsultClient({ logoNode, slug, companyName, logo
                     const leadTotal = Math.ceil((minH * 60 + minM) / 30) * 30;
                     const [openH, openM] = (day?.open ?? "00:00").split(":").map(Number);
                     const openTotal = openH * 60 + openM;
-                    const startTotal = Math.max(leadTotal, openTotal);
+                    // 영업시간 외 주문 — 다음 영업일은 오픈 + N시간부터 (실제 화면 useOrderCheckout 과 같은 규칙)
+                    const openStart = openLeadStart(now, selectedDate, openLeadHoursFor(minLeadTimes, form.productType), businessHours, dateOverrides, closedDates);
+                    const startTotal = Math.max(leadTotal, openTotal, openStart === null ? 0 : Math.ceil(openStart / 30) * 30);
                     const maxTotal = maxH * 60 + maxM;
                     for (let t = startTotal; t <= maxTotal; t += 30) {
                       slots.push(`${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`);

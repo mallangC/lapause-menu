@@ -10,8 +10,8 @@ const STEPS: CoachStep[] = [
     mobileRadius: 0,
     mobilePad: 0,
     mobilePadX: 16,
-    title: "당일 예약 시간 설정",
-    body: "상품을 만드는 데 걸리는 시간을 정해요.\n예) 꽃다발을 2시간으로 정하면\n오후 1시에 주문한 손님은\n주문 시간을 3시부터 선택할 수 있어요.",
+    title: "상품 예약 시간 설정",
+    body: "상품을 만드는 데 걸리는 시간을 정해요.\n예) 꽃다발을 2시간으로 정하면\n오후 1시에 주문한 손님은\n주문 시간을 3시부터 선택할 수 있어요.\n영업시간 이후 다음 날 예약은\n오픈 후 정한 시간부터 받아요.",
   },
   {
     selectors: ['[data-coach="bz-hours"]'],

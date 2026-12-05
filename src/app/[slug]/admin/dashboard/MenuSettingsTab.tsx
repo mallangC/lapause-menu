@@ -8,6 +8,7 @@ import { STORAGE_BUCKET } from "@/lib/constants";
 import { normalizeSizeConfig, sizeConfigImages } from "@/lib/sizeTiers";
 import { removeStorageFiles } from "@/lib/storageCleanup";
 import { PRODUCT_TYPES_CHANGED, sortByOrder } from "@/lib/productTypes";
+import { openLeadKey } from "@/lib/openLead";
 import SortableChips, { type ChipItem } from "@/components/admin/SortableChips";
 import InstantMenuSettings from "./InstantMenuSettings";
 import { DateField, TimeDropdown } from "@/components/admin/DateTimeFields";
@@ -126,8 +127,9 @@ export default function MenuSettingsTab({ companyId, initialHiddenProductTypes, 
       const size = normalizeSizeConfig(row?.size_tiers);
       // 지울 사진 — 이 유형의 볼륨감 참고 사진 + 이제 쓰지 않는 예전 '기본' 사진
       const removedImages = sizeConfigImages({ default: size.default, byType: size.byType[name] ? { [name]: size.byType[name] } : {} });
-      if (name in lead || size.byType[name]) {
+      if (name in lead || openLeadKey(name) in lead || size.byType[name]) {
         delete lead[name];
+        delete lead[openLeadKey(name)];
         delete size.byType[name];
         // 볼륨감 참고 이미지는 유형별만 저장한다 ('기본'은 쓰지 않아 비운다)
         const patch = { min_lead_times: lead, size_tiers: { default: [], byType: size.byType } };

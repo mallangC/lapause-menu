@@ -10,6 +10,7 @@ import { measureDelivery } from "@/lib/delivery";
 import { formatPhone, parsePhone } from "@/lib/format";
 import { resolveDayHours, type DateOverrides } from "@/lib/businessHours";
 import { leadHoursFor } from "@/lib/productTypes";
+import { openLeadHoursFor, openLeadStart } from "@/lib/openLead";
 import { colorPickMode, isNearColorDate } from "@/lib/todayColors";
 import { cashReceiptError, type CashReceipt, type PaymentMethod } from "@/lib/payment";
 import { afterHoursSlots, unattendedSlots, UNATTENDED_OFF, type AfterHours, type Unattended } from "@/lib/afterHours";
@@ -348,7 +349,12 @@ export function useOrderCheckout(props: OrderCheckoutProps) {
   const minTimeDate = isToday ? new Date(now.getTime() + leadHours * 3600_000) : null;
   // 준비 시간을 더했더니 다음 날로 넘어가면 오늘 고를 시간은 없다
   const leadOverflow = !!minTimeDate && ymd(minTimeDate) !== ymd(now);
-  const leadStart = minTimeDate ? Math.ceil((minTimeDate.getHours() * 60 + minTimeDate.getMinutes()) / 30) * 30 : null;
+  // 영업시간 밖에 들어온 주문 — 다음 영업일은 오픈 + N시간부터 (유형 중 가장 긴 것, 당일 준비 시간과 겹치면 더 늦은 쪽)
+  const openStart = selectedDate
+    ? openLeadStart(now, selectedDate, Math.max(0, ...itemTypes.map((t) => openLeadHoursFor(minLeadTimes, t))), businessHours, dateOverrides, closedDates)
+    : null;
+  const nowLeadStart = minTimeDate ? minTimeDate.getHours() * 60 + minTimeDate.getMinutes() : null;
+  const leadStart = nowLeadStart === null && openStart === null ? null : Math.ceil(Math.max(nowLeadStart ?? 0, openStart ?? 0) / 30) * 30;
   const slots: string[] = [];
   if (selectedDate && day && !day.closed && !leadOverflow) {
     const [oh, om] = day.open.split(":").map(Number);

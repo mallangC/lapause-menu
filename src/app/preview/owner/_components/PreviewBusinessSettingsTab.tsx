@@ -7,6 +7,9 @@ import DatePicker, { registerLocale } from "react-datepicker";
 import { ko } from "date-fns/locale";
 import "react-datepicker/dist/react-datepicker.css";
 import { PREVIEW_TODAY } from "../_mockReservations";
+import { openLeadKey } from "@/lib/openLead";
+import LeadTimeExample from "@/components/admin/LeadTimeExample";
+import InfoTip from "@/components/InfoTip";
 
 registerLocale("ko", ko);
 
@@ -93,7 +96,11 @@ const MOCK_OVERRIDES: DateOverrides = {
   "2026-12-24": { open: "09:00", close: "22:00" },
   "2026-12-31": { open: "10:00", close: "17:00" },
 };
-const MOCK_LEAD_TIMES: Record<string, string> = { 꽃다발: "2", 꽃바구니: "3", 센터피스: "4", 화병꽂이: "3", 기타: "2" };
+const MOCK_LEAD_TIMES: Record<string, string> = {
+  꽃다발: "2", 꽃바구니: "3", 센터피스: "4", 화병꽂이: "3", 기타: "2",
+  // 영업시간 외 주문 — 다음 영업일 오픈 후 준비 시간
+  [openLeadKey("꽃다발")]: "1", [openLeadKey("꽃바구니")]: "2", [openLeadKey("센터피스")]: "2", [openLeadKey("화병꽂이")]: "1", [openLeadKey("기타")]: "1",
+};
 
 // 미리보기 영업 설정 — 실제 BusinessSettingsTab 복사본. 목업 매장 설정을 쓰고 저장은 하지 않는다 (오늘 = 2026-11-10)
 export default function PreviewBusinessSettingsTab({ onNotice }: Props) {
@@ -167,43 +174,59 @@ export default function PreviewBusinessSettingsTab({ onNotice }: Props) {
     // 통계 화면처럼 섹션마다 흰 카드로 나눠 회색 바탕이 굵은 구분선처럼 보이게 한다
     <div className="space-y-3">
       <h2 className="text-xl font-medium text-gray-900">영업 설정</h2>
-      {/* 첫 카드(당일 예약 시간 설정) — 모바일은 목록 박스가 없어 '기타' 줄 아래 카드 여백을 없앤다 (목록 마지막 줄 여백으로 끝) */}
+      {/* 첫 카드(상품 예약 시간 설정) — 모바일은 목록 박스가 없어 '기타' 줄 아래 카드 여백을 없앤다 (목록 마지막 줄 여백으로 끝) */}
       <div className="bg-white -mx-4 md:mx-0 pt-5 pb-0 px-4 md:rounded-2xl md:p-6">
         <div className="max-w-lg space-y-6">
           {error && (
             <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">{error}</div>
           )}
 
-          {/* 당일 예약 시간 설정 */}
+          {/* 상품 예약 시간 설정 */}
           <div className="space-y-3">
             <div>
-              <h3 className="text-sm font-medium text-gray-700">당일 예약 시간 설정</h3>
-              <p className="text-xs text-gray-400 mt-0.5">상품 유형별 최소 제작 시간이에요. 비워 두면 기본 시간을 따라요.</p>
+              <h3 className="flex items-center gap-1.5 text-sm font-medium text-gray-700">
+                상품 예약 시간 설정
+                {/* 누르면 말풍선으로 뜨고, 바깥을 누르면 닫힌다 — 손님 시간 칸 모양 예시 */}
+                <InfoTip label="상품 예약 시간 설정 설명">
+                  <LeadTimeExample />
+                </InfoTip>
+              </h3>
+              <p className="text-xs text-gray-400 mt-0.5 break-keep">상품 유형별 최소 제작 시간이에요.</p>
             </div>
             {/* 코치마크는 제목·안내 글을 빼고 유형별 시간 목록만 감싼다
                 모바일: 박스 없이 맨 위·줄 사이 모두 옅은 선, 줄 왼쪽 끝을 제목에 맞춤 / PC: 지금처럼 박스 */}
             <div data-coach="bz-lead" className="border-t border-gray-100 md:border md:border-gray-200 md:rounded-xl overflow-hidden divide-y divide-gray-100">
+              {/* 열 제목 — 당일 예약 / 영업시간 외 주문 */}
+              <div className="flex items-center justify-end gap-3 px-0 md:px-4 py-2 bg-gray-50/60 text-[11px] text-gray-400">
+                <span className="w-[88px] text-center">당일 예약</span>
+                <span className="w-[124px] text-center">영업시간 외 주문</span>
+              </div>
               {["꽃다발", "꽃바구니", "센터피스", "화병꽂이", "기타"].map((type) => (
-                <div key={type} className="flex items-center justify-between px-0 md:px-4 py-3 bg-white">
-                  <span className="text-sm text-gray-700">{type}</span>
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={minLeadTimes[type] ?? "2"}
-                      onChange={(e) => {
-                        const digits = e.target.value.replace(/\D/g, "").slice(0, 2);
-                        const clamped = digits === "" ? "" : String(Math.min(72, Number(digits)));
-                        setMinLeadTimes((prev) => ({ ...prev, [type]: clamped }));
-                      }}
-                      onBlur={() => {
-                        if ((minLeadTimes[type] ?? "") === "") {
-                          setMinLeadTimes((prev) => ({ ...prev, [type]: "0" }));
-                        }
-                      }}
-                      className="w-16 border border-gray-200 rounded-lg px-2 py-1 text-sm text-center focus:outline-none focus:border-gray-400 bg-white"
-                    />
-                    <span className="text-xs text-gray-400">시간</span>
+                <div key={type} className="flex items-center justify-between gap-3 px-0 md:px-4 py-3 bg-white">
+                  <span className="text-sm text-gray-700 min-w-0 truncate">{type}</span>
+                  <div className="flex items-center gap-3 shrink-0">
+                    {[type, openLeadKey(type)].map((key) => (
+                      <div key={key} className={`flex items-center gap-1.5 justify-center ${key === type ? "w-[88px]" : "w-[124px]"}`}>
+                        {key !== type && <span className="text-xs text-gray-400 whitespace-nowrap">오픈 후</span>}
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={minLeadTimes[key] ?? "0"}
+                          onChange={(e) => {
+                            const digits = e.target.value.replace(/\D/g, "").slice(0, 2);
+                            const clamped = digits === "" ? "" : String(Math.min(72, Number(digits)));
+                            setMinLeadTimes((prev) => ({ ...prev, [key]: clamped }));
+                          }}
+                          onBlur={() => {
+                            if ((minLeadTimes[key] ?? "") === "") {
+                              setMinLeadTimes((prev) => ({ ...prev, [key]: "0" }));
+                            }
+                          }}
+                          className="w-14 border border-gray-200 rounded-lg px-2 py-1 text-sm text-center focus:outline-none focus:border-gray-400 bg-white"
+                        />
+                        <span className="text-xs text-gray-400">시간</span>
+                      </div>
+                    ))}
                   </div>
                 </div>
               ))}
