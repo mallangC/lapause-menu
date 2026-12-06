@@ -14,6 +14,8 @@ import StoreImage from "@/components/StoreImage";
 const BUCKET = "reservation-images";
 /** 올릴 때 긴 변 */
 const PHOTO_MAX_PX = 1600;
+/** 한 주문에 올릴 수 있는 완성 사진 수 */
+const MAX_PHOTOS = 3;
 
 export interface FinishedPhoto {
   id: string;
@@ -57,7 +59,10 @@ export default function FinishedPhotos({
   const add = async (files: FileList | null) => {
     if (!files?.length) return;
     setError(null);
-    const list = [...files];
+    const room = MAX_PHOTOS - (photos?.length ?? 0);
+    if (room <= 0) return;
+    const list = [...files].slice(0, room);
+    if (files.length > room) setError(`사진은 최대 ${MAX_PHOTOS}장까지 올릴 수 있어요. 앞의 ${room}장만 올려요.`);
     setUploading(list.length);
     const added: FinishedPhoto[] = [];
     for (const file of list) {
@@ -116,7 +121,7 @@ export default function FinishedPhotos({
   return (
     <div className="space-y-2.5">
       <p className="text-sm text-gray-500 break-keep">
-        메시지 카드는 빼고 찍어 주세요. 손님은 주문 확인 페이지에서 사진을 받을 수 있어요.
+        최대 {MAX_PHOTOS}장까지, 여러 장을 한 번에 골라 올릴 수 있어요. 메시지 카드는 빼고 찍어 주세요. 손님은 주문 확인 페이지에서 사진을 받을 수 있어요.
         {productId ? " '공개 여부'를 체크하면 해당 상품 상세 페이지에 실제로 받은 상품 사진으로 보여요." : ""}
       </p>
       <div className="flex flex-wrap gap-2">
@@ -146,15 +151,18 @@ export default function FinishedPhotos({
             <span className="w-5 h-5 border-2 border-gold-400 border-t-transparent rounded-full animate-spin" />
           </div>
         ))}
-        <button
-          type="button"
-          onClick={() => fileRef.current?.click()}
-          disabled={uploading > 0 || photos === null}
-          className="w-28 h-28 rounded-xl border border-dashed border-gray-300 text-sm text-gray-500 hover:border-gray-400 disabled:opacity-50 flex flex-col items-center justify-center gap-1"
-        >
-          <span className="text-xl leading-none">+</span>
-          사진 올리기
-        </button>
+        {(photos?.length ?? 0) + uploading < MAX_PHOTOS && (
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            disabled={uploading > 0 || photos === null}
+            className="w-28 h-28 rounded-xl border border-dashed border-gray-300 text-sm text-gray-500 hover:border-gray-400 disabled:opacity-50 flex flex-col items-center justify-center gap-1"
+          >
+            <span className="text-xl leading-none">+</span>
+            사진 올리기
+            <span className="text-xs text-gray-400">{photos?.length ?? 0}/{MAX_PHOTOS}</span>
+          </button>
+        )}
       </div>
       <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => add(e.target.files)} />
       {error && <p className="text-sm text-red-500">{error}</p>}
