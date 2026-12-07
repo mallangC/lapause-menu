@@ -166,7 +166,7 @@ export default function PrivacyPage() {
             <div className="bg-beige-50 rounded-xl p-4 text-xs text-gray-500 space-y-1">
               <p><span className="font-medium text-gray-700">서비스명:</span> Flo.Aide</p>
               <p><span className="font-medium text-gray-700">담당자:</span> 최경재</p>
-              <p><span className="font-medium text-gray-700">이메일:</span> floaide.team@gmail.com</p>
+              <p><span className="font-medium text-gray-700">이메일:</span> contact@flo-aide.com</p>
             </div>
           </section>
 

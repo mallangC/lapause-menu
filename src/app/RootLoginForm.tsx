@@ -77,7 +77,7 @@ export default function RootLoginForm() {
 
     if (profile?.is_suspended) {
       await supabase.auth.signOut();
-      setError(`${profile.suspend_reason ?? "정책 위반"}으로 계정이 정지되었습니다. 문의: floaide.team@gmail.com`);
+      setError(`${profile.suspend_reason ?? "정책 위반"}으로 계정이 정지되었습니다. 문의: contact@flo-aide.com`);
       setLoading(false);
       return;
     }

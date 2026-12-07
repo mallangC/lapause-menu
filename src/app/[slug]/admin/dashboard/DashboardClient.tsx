@@ -563,7 +563,7 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
           >
             <div className="bg-gray-100 rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
               <div className="sticky top-0 z-10 flex items-center justify-between px-5 pt-5 pb-4 bg-white border-b border-gray-100">
-                <h3 className="font-medium text-gray-900">{editingProduct ? "상품 수정" : duplicatingProduct ? "상품 복사" : "새 상품 추가"}</h3>
+                <h3 className="font-medium text-gray-900">{editingProduct ? "상품 수정" : duplicatingProduct ? "상품 복사" : "상품 추가"}</h3>
                 <button
                   onClick={() => { setShowForm(false); setEditingProduct(null); setDuplicatingProduct(null); }}
                   className="text-gray-400 hover:text-gray-600 transition-colors text-xl leading-none"

@@ -118,12 +118,23 @@ function OnboardingResumeCard({ companyId, slug, settings, onSettingsSaved }: { 
           </p>
           <p className="text-xs text-gray-500 mt-0.5">몇 가지만 답하면 메뉴판 준비가 끝나요.</p>
         </div>
-        <Link
-          href={`/${slug}/admin/onboarding`}
-          className="shrink-0 px-4 py-2 rounded-xl bg-gold-500 text-white text-sm font-medium hover:bg-gold-600 transition-colors"
-        >
-          {started ? "이어서 하기" : "시작하기"}
-        </Link>
+        {/* 혼자 할지, 도움을 받을지 — 작은 버튼 두 개를 나란히 */}
+        <div className="shrink-0 flex items-center gap-1.5">
+          <a
+            href="https://pf.kakao.com/_yHXlX"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-3.5 py-2 rounded-xl bg-white border border-gold-400 text-gold-600 text-sm font-medium hover:bg-gold-500/10 transition-colors"
+          >
+            세팅 도움받기
+          </a>
+          <Link
+            href={`/${slug}/admin/onboarding`}
+            className="px-3.5 py-2 rounded-xl bg-gold-500 text-white text-sm font-medium hover:bg-gold-600 transition-colors"
+          >
+            {started ? "이어서 하기" : "시작하기"}
+          </Link>
+        </div>
       </div>
       <button type="button" onClick={hide} disabled={hiding} className="mt-2 text-xs text-gray-400 hover:text-gray-600 underline underline-offset-2 disabled:opacity-50">
         다시 보지 않기

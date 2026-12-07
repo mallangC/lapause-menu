@@ -210,9 +210,6 @@ export default function ProductOptionsEditor({
           + 옵션 추가
         </button>
       )}
-      <p className="text-xs text-gray-400 break-keep">
-        추가 금액은 0원도 돼요. 필수 옵션은 고르지 않으면 주문할 수 없고, 품절 항목은 손님이 고를 수 없어요.
-      </p>
     </div>
   );
 }

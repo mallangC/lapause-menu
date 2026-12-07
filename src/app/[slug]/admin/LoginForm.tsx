@@ -20,7 +20,7 @@ export default function LoginForm({ slug }: Props) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(suspendReason
-    ? `${suspendReason}으로 계정이 정지되었습니다. 문의: floaide.team@gmail.com`
+    ? `${suspendReason}으로 계정이 정지되었습니다. 문의: contact@flo-aide.com`
     : null
   );
   const [loading, setLoading] = useState(false);

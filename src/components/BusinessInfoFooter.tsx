@@ -60,7 +60,7 @@ export default function BusinessInfoFooter({ store }: Props) {
               <p>사업자등록번호: 698-15-00460</p>
               <p>사업장 주소: 서울특별시 관악구 남부순환로 168나길 14-2</p>
               <p>전화: 0507-1371-6290</p>
-              <p>이메일: floaide.team@gmail.com</p>
+              <p>이메일: contact@flo-aide.com</p>
               <p>@2026 Flo.Aide</p>
             </div>
           </div>

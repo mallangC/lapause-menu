@@ -29,6 +29,21 @@ export default function SetupShell({ isNew, children }: { isNew: boolean; childr
         )}
         {children}
       </div>
+      {/* 세팅 도움 — 입력이 막히거나 어려운 사장님이 그냥 나가지 않게 */}
+      <div className={`${cardCls} px-6 py-4 flex items-center gap-3`}>
+        <p className="flex-1 text-sm text-gray-600 break-keep leading-relaxed">
+          설정이 어려우신가요?<br />
+          <span className="text-xs text-gray-400">카카오톡으로 문의하시면 매장 세팅을 도와드려요.</span>
+        </p>
+        <a
+          href="https://pf.kakao.com/_yHXlX"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="shrink-0 px-3.5 py-2 rounded-lg bg-[#FEE500] text-[#191919] text-xs font-medium hover:brightness-95 transition"
+        >
+          카카오톡 문의
+        </a>
+      </div>
     </div>
   );
 }

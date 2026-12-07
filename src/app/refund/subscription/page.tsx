@@ -92,7 +92,7 @@ export default function SubscriptionRefundPage() {
             <h2 className="font-semibold text-gray-900 text-base">구독 문의</h2>
             <ul className="space-y-1">
               <li>카카오 채널: <a href="http://pf.kakao.com/_yHXlX" target="_blank" rel="noopener noreferrer" className="text-gray-800 underline underline-offset-2 hover:text-gold-600 transition-colors">카카오 채널 바로가기</a></li>
-              <li>이메일: <span className="text-gray-800">floaide.team@gmail.com</span></li>
+              <li>이메일: <span className="text-gray-800">contact@flo-aide.com</span></li>
               <li>운영 시간: 평일 10:00 ~ 18:00 (공휴일 제외)</li>
             </ul>
           </section>

@@ -393,7 +393,7 @@ export default function PlanTab({ companyId, customerName, plan, subscriptionPla
             <div className="mt-4 p-3.5 rounded-xl bg-beige-50 border border-beige-200 text-[11px] text-gray-500 leading-relaxed space-y-1">
               <p className="font-semibold text-gray-600">환불 문의</p>
               <p>
-                구독 환불은 <a href="http://pf.kakao.com/_yHXlX" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 text-gold-600 hover:text-gold-700">카카오 채널</a> 또는 이메일(floaide.team@gmail.com)로 매장명과 사유를 보내주시면{" "}
+                구독 환불은 <a href="http://pf.kakao.com/_yHXlX" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 text-gold-600 hover:text-gold-700">카카오 채널</a> 또는 이메일(contact@flo-aide.com)로 매장명과 사유를 보내주시면{" "}
                 <a href="/refund/subscription" target="_blank" className="underline underline-offset-2 hover:text-gray-700">구독 환불 정책</a>에 따라 확인 후 처리해 드립니다.
               </p>
             </div>

@@ -45,3 +45,14 @@ task.md
 supabase
 # wrangler dev 로컬 비밀 값
 .dev.vars*
+
+# 마케팅 메일 HTML (로컬에만)
+emails/
+
+# 설문 자료 (로컬에만)
+surveys/
+
+# 코드·배포와 무관한 로컬 파일
+.idea/
+memory/
+README.md

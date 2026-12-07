@@ -150,9 +150,9 @@ export default function ProductImagesEditor({
         )}
       </div>
 
-      <p className="mt-1.5 text-xs text-gray-400 break-keep">
-        {items.length > 1 ? "끌어서 순서를 바꿀 수 있어요. 첫 번째 사진이 대표 사진이에요." : `최대 ${MAX_PRODUCT_IMAGES}장까지 넣을 수 있어요.`}
-      </p>
+      {items.length > 1 && (
+        <p className="mt-1.5 text-xs text-gray-400 break-keep">끌어서 순서를 바꿀 수 있어요. 첫 번째 사진이 대표 사진이에요.</p>
+      )}
       {error && <p className="mt-1 text-xs text-red-500">{error}</p>}
 
       <input
