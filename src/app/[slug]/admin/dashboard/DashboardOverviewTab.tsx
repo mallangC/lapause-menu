@@ -117,16 +117,17 @@ function OnboardingResumeCard({ companyId, slug, settings, onSettingsSaved }: { 
             시작 설정 <span className="text-gold-600 tabular-nums">{at + 1}/{ONBOARDING_SECTIONS.length}</span>
           </p>
           <p className="text-xs text-gray-500 mt-0.5">몇 가지만 답하면 메뉴판 준비가 끝나요.</p>
+          <p className="text-xs text-gray-500 mt-0.5">카톡으로 말씀 주시면 매장 세팅을 같이 해 드려요.</p>
         </div>
-        {/* 혼자 할지, 도움을 받을지 — 작은 버튼 두 개를 나란히 */}
+        {/* 혼자 할지, 도움을 받을지 — 버튼 두 개를 나란히 (문의는 카카오 채널 1:1 채팅창으로 바로) */}
         <div className="shrink-0 flex items-center gap-1.5">
           <a
-            href="https://pf.kakao.com/_yHXlX"
+            href="https://pf.kakao.com/_yHXlX/chat"
             target="_blank"
             rel="noopener noreferrer"
             className="px-3.5 py-2 rounded-xl bg-white border border-gold-400 text-gold-600 text-sm font-medium hover:bg-gold-500/10 transition-colors"
           >
-            세팅 도움받기
+            카톡으로 세팅 문의
           </a>
           <Link
             href={`/${slug}/admin/onboarding`}

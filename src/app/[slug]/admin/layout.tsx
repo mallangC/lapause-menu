@@ -4,6 +4,20 @@
 //     위로 당겼을 때 그 블록이 보이게 한다 (평소에는 화면 밖이라 보이지 않고 스크롤 길이에도 영향 없음)
 // (매장 공통 레이아웃의 html{흰색}·매장 포인트색 지정보다 뒤에 와서 이 값이 적용된다 — 관리자 화면은 기본 금색,
 //  대시보드는 자기 화면에서 매장 색을 따로 적용)
+import type { Metadata, Viewport } from "next";
+
+// 휴대폰 '홈 화면에 추가'로 앱처럼 쓰기 (PWA) — 사장님 화면에서만, 매장별 시작 화면은 /api/manifest/[slug]
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  return {
+    manifest: `/api/manifest/${slug}`,
+    appleWebApp: { capable: true, title: "Flo.Aide", statusBarStyle: "default" },
+    icons: { apple: "/pwa/apple-touch-icon.png" },
+  };
+}
+
+export const viewport: Viewport = { themeColor: "#ffffff" };
+
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
     <>

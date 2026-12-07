@@ -36,7 +36,7 @@ export default function SetupShell({ isNew, children }: { isNew: boolean; childr
           <span className="text-xs text-gray-400">카카오톡으로 문의하시면 매장 세팅을 도와드려요.</span>
         </p>
         <a
-          href="https://pf.kakao.com/_yHXlX"
+          href="https://pf.kakao.com/_yHXlX/chat"
           target="_blank"
           rel="noopener noreferrer"
           className="shrink-0 px-3.5 py-2 rounded-lg bg-[#FEE500] text-[#191919] text-xs font-medium hover:brightness-95 transition"
