@@ -115,8 +115,8 @@ export async function POST(request: NextRequest) {
     .is("settlement_id", null)
     .is("deleted_at", null)
     .eq("status", "픽업/배송완료")
-    .gte("created_at", `${period_start}T00:00:00`)
-    .lte("created_at", `${period_end}T23:59:59`);
+    .gte("created_at", `${period_start}T00:00:00+09:00`) // 한국 시간 기준
+    .lte("created_at", `${period_end}T23:59:59+09:00`);
 
   if (rErr) return NextResponse.json({ error: rErr.message }, { status: 500 });
 

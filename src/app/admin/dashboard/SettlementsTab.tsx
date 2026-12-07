@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { Fragment, useState, useCallback, useEffect } from "react";
 import * as XLSX from "xlsx";
 import { PLATFORM_FEE_CHARGED_LABEL, PG_FEE_PERCENT_LABEL } from "@/lib/constants";
 
@@ -23,6 +23,8 @@ interface PendingItem {
   total_amount: number;
   net_amount: number;
   reservation_ids: string[];
+  /** 예약별 결제 금액 (결제일 순) — 예약 수를 누르면 더하기 식으로 보여 준다 */
+  amounts?: { amount: number; paid_at: string }[];
   /** 판매 신청이 승인된 정산 계좌가 없음 — 정산에서 뺀다 */
   bank_unapproved?: boolean;
   /** 승인 뒤 사장님이 계좌를 바꿈 — 승인된 계좌(위 bank_*)로 이체, 바꾼 계좌는 다시 승인받아야 쓴다 */
@@ -77,6 +79,14 @@ export default function SettlementsTab({ companies }: Props) {
   const [initLoading, setInitLoading] = useState(true);
   const [pendingItems, setPendingItems] = useState<PendingItem[] | null>(null);
   const [pendingLoading, setPendingLoading] = useState(false);
+  // 예약 수를 눌러 결제 금액 내역을 펼친 매장
+  const [openAmounts, setOpenAmounts] = useState<Set<string>>(new Set());
+  const toggleAmounts = (companyId: string) =>
+    setOpenAmounts((prev) => {
+      const next = new Set(prev);
+      if (next.has(companyId)) next.delete(companyId); else next.add(companyId);
+      return next;
+    });
 
   // 이체 완료 모달
   const today = kstDate(now);
@@ -394,7 +404,8 @@ export default function SettlementsTab({ companies }: Props) {
                         </thead>
                         <tbody className="divide-y divide-gray-50">
                           {pendingItems.map(item => (
-                            <tr key={item.company_id} className={item.bank_unapproved ? "bg-red-50/40 text-gray-400" : "hover:bg-gray-50"}>
+                            <Fragment key={item.company_id}>
+                            <tr className={item.bank_unapproved ? "bg-red-50/40 text-gray-400" : "hover:bg-gray-50"}>
                               <td className="px-6 py-3.5">
                                 <div className={`font-medium ${item.bank_unapproved ? "text-gray-400 line-through" : "text-gray-900"}`}>{item.company_name}</div>
                                 {item.business_number && (
@@ -410,10 +421,39 @@ export default function SettlementsTab({ companies }: Props) {
                               <td className="px-6 py-3.5 text-gray-600">{item.bank_name ?? <span className="text-gray-300">—</span>}</td>
                               <td className="px-6 py-3.5 font-mono text-gray-700">{item.bank_account ?? <span className="text-gray-300">—</span>}</td>
                               <td className="px-6 py-3.5 text-gray-600">{item.bank_holder ?? <span className="text-gray-300">—</span>}</td>
-                              <td className="px-6 py-3.5 text-right text-gray-700">{item.reservation_count}건</td>
+                              <td className="px-6 py-3.5 text-right text-gray-700">
+                                {item.reservation_count >= 2 && item.amounts?.length ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleAmounts(item.company_id)}
+                                    className="underline decoration-dotted underline-offset-4 hover:text-gray-900"
+                                    title="예약별 결제 금액 보기"
+                                  >
+                                    {item.reservation_count}건 {openAmounts.has(item.company_id) ? "▴" : "▾"}
+                                  </button>
+                                ) : (
+                                  <>{item.reservation_count}건</>
+                                )}
+                              </td>
                               <td className="px-6 py-3.5 text-right text-gray-400">{fmtMoney(item.total_amount)}</td>
                               <td className="px-6 py-3.5 text-right font-semibold text-gray-900">{fmtMoney(item.net_amount)}</td>
                             </tr>
+                            {openAmounts.has(item.company_id) && item.amounts && (
+                              <tr className="bg-gray-50/60">
+                                <td colSpan={7} className="px-6 py-3 text-right text-sm text-gray-600">
+                                  <span className="text-xs text-gray-400 mr-2">결제 금액 (수수료 차감 전)</span>
+                                  {item.amounts.map((a, i) => (
+                                    <span key={i} className="whitespace-nowrap">
+                                      {i > 0 && <span className="text-gray-300 mx-1.5">+</span>}
+                                      <span title={shortDate(kstDate(new Date(a.paid_at)))}>{fmtMoney(a.amount)}</span>
+                                    </span>
+                                  ))}
+                                  <span className="text-gray-300 mx-1.5">=</span>
+                                  <span className="font-semibold text-gray-900 whitespace-nowrap">{fmtMoney(item.total_amount)}</span>
+                                </td>
+                              </tr>
+                            )}
+                            </Fragment>
                           ))}
                         </tbody>
                         <tfoot>

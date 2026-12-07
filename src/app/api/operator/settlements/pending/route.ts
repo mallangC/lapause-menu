@@ -86,7 +86,8 @@ export async function GET(request: NextRequest) {
   const { data: demoCompanies } = await adminClient.from("companies").select("id").eq("is_demo", true);
   const demoCompanyIds = new Set((demoCompanies ?? []).map((c) => c.id));
 
-  const cutoff = new Date(`${period_end}T23:59:59`).getTime();
+  // 종료일 '한국 시간' 그날 끝까지 — 시간대를 안 적으면 서버(Cloudflare=UTC) 기준이 돼 다음 날 오전 9시 전 결제까지 잡혔다
+  const cutoff = new Date(`${period_end}T23:59:59+09:00`).getTime();
   const eligible = (reservations ?? []).filter((r) => {
     if (demoCompanyIds.has(r.company_id)) return false;
     const effective = new Date(r.paid_at ?? r.created_at).getTime();
@@ -96,12 +97,14 @@ export async function GET(request: NextRequest) {
   if (!eligible.length) return NextResponse.json([]);
 
   // company_id별 집계
-  const companyMap = new Map<string, { count: number; total: number; reservationIds: string[] }>();
+  const companyMap = new Map<string, { count: number; total: number; reservationIds: string[]; amounts: { amount: number; paid_at: string }[] }>();
   for (const r of eligible) {
-    const existing = companyMap.get(r.company_id) ?? { count: 0, total: 0, reservationIds: [] };
+    const existing = companyMap.get(r.company_id) ?? { count: 0, total: 0, reservationIds: [], amounts: [] };
+    const amount = r.paid_amount ?? r.final_price ?? 0; // 실제 결제 승인 금액 기준
     existing.count += 1;
-    existing.total += r.paid_amount ?? r.final_price ?? 0; // 실제 결제 승인 금액 기준
+    existing.total += amount;
     existing.reservationIds.push(r.id);
+    existing.amounts.push({ amount, paid_at: r.paid_at ?? r.created_at });
     companyMap.set(r.company_id, existing);
   }
 
@@ -138,6 +141,8 @@ export async function GET(request: NextRequest) {
       // 결제 수수료(PG사 수수료 + Flo.Aide 마진) 차감 후 실제 이체 금액
       net_amount: Math.round(agg.total * (1 - PLATFORM_FEE_RATE)),
       reservation_ids: agg.reservationIds,
+      // 예약별 결제 금액 (결제 금액 합계가 어떻게 나왔는지 보여 주는 용도, 결제일 순)
+      amounts: [...agg.amounts].sort((a, b) => a.paid_at.localeCompare(b.paid_at)),
     };
   });
 
