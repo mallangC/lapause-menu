@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import InfoTip from "@/components/InfoTip";
+import { isMobileDevice, PushPhoneGuide } from "@/components/admin/PushNotifySetting";
 
 const SOCIAL_PROVIDERS = [
   { id: "google", label: "Google" },
@@ -32,6 +33,10 @@ export default function PreviewMyInfoTab({ onNotice }: Props) {
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(true);
   // 알림톡 받기 (실제와 같게 — 화면 안에서만)
   const [notify, setNotify] = useState({ newOrder: true, unconfirmed: true });
+  const [pushOn, setPushOn] = useState(false);
+  // 휴대폰에서 보면 스위치, PC면 방법 안내 (실제 화면과 같게 — 첫 렌더는 PC 모양)
+  const [isPhone, setIsPhone] = useState(false);
+  useEffect(() => { setIsPhone(isMobileDevice()); }, []);
   const twoFactorLoading = false;
   const twoFactorError: string | null = null;
   // 미리보기 — Google은 연결된 상태
@@ -263,18 +268,46 @@ export default function PreviewMyInfoTab({ onNotice }: Props) {
         </div>
       </div>
 
+      {/* 휴대폰 알림 받기 — 실제 내 정보와 같게 (알림톡과 칸을 나눈다) */}
+      <div className="bg-white -mx-4 md:mx-0 py-5 px-4 md:rounded-2xl md:p-6">
+        <div className="max-w-md">
+          <h3 className="text-sm font-medium text-gray-900">휴대폰 알림 받기</h3>
+          {/* 휴대폰 알림 — 실제와 같게: 휴대폰이면 스위치(화면 안에서만), PC면 휴대폰에서 켜는 방법 */}
+          {isPhone ? (
+            <div className="flex items-center justify-between gap-3 py-3">
+              <div className="min-w-0">
+                <p className="text-sm text-gray-800">이 휴대폰으로 알림 받기 <span className="text-xs text-gold-600">무료</span></p>
+                <p className="text-xs text-gray-400 mt-0.5 break-keep">새 예약이 접수되면 이 휴대폰으로 바로 알려 드려요.</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={pushOn}
+                aria-label="이 휴대폰으로 알림 받기"
+                onClick={() => setPushOn((v) => !v)}
+                className={`shrink-0 w-12 h-6 rounded-full transition-colors relative ${pushOn ? "bg-gold-500" : "bg-gray-200"}`}
+              >
+                <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all ${pushOn ? "left-6" : "left-0.5"}`} />
+              </button>
+            </div>
+          ) : (
+            <PushPhoneGuide />
+          )}
+        </div>
+      </div>
+
       {/* 알림톡 받기 — 실제 내 정보와 같게 (미리보기라 저장은 안 됨) */}
       <div className="bg-white -mx-4 md:mx-0 py-5 px-4 md:rounded-2xl md:p-6">
         <div className="max-w-md">
           <h3 className="text-sm font-medium text-gray-900 flex items-center gap-1.5">
-            알림 받기
+            알림톡 받기
             {/* 설명은 대시보드 '예약 현황'과 같은 (i) 말풍선 */}
             <InfoTip label="알림 받기 설명">가입할 때 적은 내 휴대폰 번호로 카카오 알림톡을 보내요. 손님 알림톡은 설정과 관계없이 발송돼요.</InfoTip>
           </h3>
           <div className="mt-3 divide-y divide-gray-100">
             {([
-              { key: "newOrder", title: "예약 접수 알림", desc: "" },
-              { key: "unconfirmed", title: "놓친 미확인 예약 알림", desc: "수령 전날 밤 10시까지 확정하지 않은 예약이 있으면 보내요." },
+              { key: "newOrder", title: "예약 접수 알림톡", desc: "" },
+              { key: "unconfirmed", title: "놓친 미확인 예약 알림톡", desc: "수령 전날 밤 10시까지 확정하지 않은 예약이 있으면 보내요." },
             ] as const).map((o) => (
               <div key={o.key} className="flex items-center justify-between gap-3 py-3">
                 <div className="min-w-0">

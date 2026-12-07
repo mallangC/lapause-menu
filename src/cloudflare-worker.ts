@@ -54,6 +54,21 @@ export default {
   },
 
   async scheduled(event: ScheduledEvent, env: Env, _ctx: unknown) {
+    // 1분마다 — 휴대폰 알림이 간 사장님에게 10분 미뤄 둔 알림톡 중 때가 된 것 보내기 (그 사이 확인한 예약은 건너뜀)
+    if (event.cron === "* * * * *") {
+      try {
+        const res = await fetch("https://www.flo-aide.com/api/cron/delayed-owner-alimtalk", {
+          method: "POST",
+          headers: { "x-internal-secret": env.INTERNAL_API_SECRET },
+        });
+        if (!res.ok) throw new Error(`delayed-owner-alimtalk 실패 (${res.status}): ${await res.text()}`);
+      } catch (err) {
+        console.error("[scheduled] delayed-owner-alimtalk 호출 실패:", err);
+        throw err;
+      }
+      return;
+    }
+
     // Supabase 슬립 방지용 keep-alive
     await fetch(
       `${env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/companies?select=id&limit=1`,

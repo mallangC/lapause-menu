@@ -1,11 +1,11 @@
 import { findOrderByPayment, findRecentTransferOrder, TOSS_ALREADY_PROCESSED } from "@/lib/orderIdempotency";
-import { ownerWantsAlimtalk } from "@/lib/ownerAlimtalk";
+import { deliverOwnerAlimtalk, ownerWantsAlimtalk } from "@/lib/ownerAlimtalk";
+import { sendOwnerPush } from "@/lib/webPush";
 import { transferOrderAllowed } from "@/lib/transferRateLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { MESSAGE_CARD_MAX } from "@/lib/constants";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sendReservationConfirmedOwner } from "@/lib/solapi";
 import { cancelTossPayment, consultMinimumTotal, isPastPickup, loadClosedSeasons, loadCompanyProducts, loadOptionPrices, productUnitPrice, stockProblem, takeStock } from "@/lib/orderPricing";
 import { normalizeTrafficSource } from "@/lib/trafficSource";
 import { PHOTO_PRODUCT_ID, REF_DATA_PATTERN, isValidStyleBudget, isVirtualProductId, styleProductName } from "@/lib/styleOrder";
@@ -420,25 +420,42 @@ export async function POST(request: NextRequest) {
       savedOrderToken = (insertData?.[0] as { order_token?: string } | undefined)?.order_token ?? null;
     }
 
-    // 사장님에게 카카오 알림 발송 (데모 매장은 발송하지 않음)
+    // 사장님 휴대폰 알림 먼저 (이 휴대폰으로 알림 받기를 켠 기기 — 알림톡 설정과 따로, 데모 매장 제외)
+    const pushed = isDemoCompany ? 0 : await sendOwnerPush(adminClient, companyId, {
+      title: "새 예약이 접수됐어요",
+      body: `${body.orderer.name} · ${dbProduct.product_type} · ${body.form.desiredDate}${body.form.desiredTime ? ` ${body.form.desiredTime}` : ""}`,
+      url: `/${slug}/admin/dashboard?tab=reservations`,
+    });
+
+    // 사장님에게 카카오 알림 발송 (데모 매장은 발송하지 않음) — 휴대폰 알림이 갔으면 10분 뒤에(그 사이 확인하면 안 보냄), 당일 예약은 바로
     try {
       // 사장님이 매장 설정에서 '예약 접수 알림톡 받기'를 해제했으면 보내지 않는다
       const { data: ownerPhone } = isDemoCompany || !(await ownerWantsAlimtalk(adminClient, companyId, "new_order")) ? { data: null } : await adminClient.rpc("get_owner_phone_by_slug", { p_slug: slug });
       if (ownerPhone) {
         const { form, orderer, finalPrice } = body;
         const desiredDateTime = `${form.desiredDate}${form.desiredTime ? ` ${form.desiredTime}` : ""}`;
-        await sendReservationConfirmedOwner({
-          to: ownerPhone,
-          companyName: body.companyName,
-          productType: dbProduct.product_type,
-          deliveryType: form.deliveryType,
-          desiredDateTime,
-          finalPrice: paidAmount ?? finalPrice ?? dbProduct.price,
-          ordererName: orderer.name,
-          ordererPhone: orderer.phone,
-          requests: form.requests,
-          paymentMethod: isTransfer ? "transfer" : "card",
-          slug,
+        await deliverOwnerAlimtalk(adminClient, {
+          companyId,
+          reservationId: savedReservationId,
+          desiredDate: form.desiredDate,
+          status: "미확인",
+          pushed,
+          job: {
+            kind: "reservation_received",
+            args: {
+              to: ownerPhone,
+              companyName: body.companyName,
+              productType: dbProduct.product_type,
+              deliveryType: form.deliveryType,
+              desiredDateTime,
+              finalPrice: paidAmount ?? finalPrice ?? dbProduct.price,
+              ordererName: orderer.name,
+              ordererPhone: orderer.phone,
+              requests: form.requests,
+              paymentMethod: isTransfer ? "transfer" : "card",
+              slug,
+            },
+          },
         });
       }
     } catch (alimErr) {

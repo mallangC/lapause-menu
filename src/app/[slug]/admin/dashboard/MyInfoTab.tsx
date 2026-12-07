@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { setOAuthIntent } from "@/lib/oauthIntent";
 import type { UserIdentity } from "@supabase/supabase-js";
 import InfoTip from "@/components/InfoTip";
+import PushNotifySetting from "@/components/admin/PushNotifySetting";
 
 const SOCIAL_PROVIDERS = [
   { id: "google", label: "Google" },
@@ -333,19 +334,27 @@ export default function MyInfoTab({ loginPath, email, isOAuth, profileName, prof
         </div>
       </div>
 
-      {/* 사장님 알림톡 — 받을 알림 고르기 */}
+      {/* 휴대폰 알림(웹 푸시) · 사장님 알림톡 — 헷갈리지 않게 칸을 나눈다 */}
       {alimtalk && (
+        <>
+        <div className="bg-white -mx-4 md:mx-0 py-5 px-4 md:rounded-2xl md:p-6">
+          <div className="max-w-md">
+            <h3 className="text-sm font-medium text-gray-900">휴대폰 알림 받기</h3>
+            {/* 웹 푸시 — 휴대폰에서만 설정, PC는 방법 안내 */}
+            <PushNotifySetting companyId={alimtalk.companyId} />
+          </div>
+        </div>
         <div className="bg-white -mx-4 md:mx-0 py-5 px-4 md:rounded-2xl md:p-6">
           <div className="max-w-md">
             <h3 className="text-sm font-medium text-gray-900 flex items-center gap-1.5">
-              알림 받기
+              알림톡 받기
               {/* 설명은 대시보드 '예약 현황'과 같은 (i) 말풍선 */}
               <InfoTip label="알림 받기 설명">가입할 때 적은 내 휴대폰 번호로 카카오 알림톡을 보내요. 손님 알림톡은 설정과 관계없이 발송돼요.</InfoTip>
             </h3>
             <div className="mt-3 divide-y divide-gray-100">
               {([
-                { key: "newOrder", title: "예약 접수 알림", desc: "" },
-                { key: "unconfirmed", title: "놓친 미확인 예약 알림", desc: "수령 전날 밤 10시까지 확정하지 않은 예약이 있으면 보내요." },
+                { key: "newOrder", title: "예약 접수 알림톡", desc: "" },
+                { key: "unconfirmed", title: "놓친 미확인 예약 알림톡", desc: "수령 전날 밤 10시까지 확정하지 않은 예약이 있으면 보내요." },
               ] as const).map((o) => (
                 <div key={o.key} className="flex items-center justify-between gap-3 py-3">
                   <div className="min-w-0">
@@ -369,6 +378,7 @@ export default function MyInfoTab({ loginPath, email, isOAuth, profileName, prof
             {notifyError && <p className="text-xs text-red-500 mt-1">{notifyError}</p>}
           </div>
         </div>
+        </>
       )}
 
       {/* 로그아웃 — 위쪽 알림 종 옆에 있으면 잘못 누르기 쉬워 여기로 */}

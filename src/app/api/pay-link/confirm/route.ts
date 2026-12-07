@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ownerWantsAlimtalk } from "@/lib/ownerAlimtalk";
+import { deliverOwnerAlimtalk, ownerWantsAlimtalk } from "@/lib/ownerAlimtalk";
+import { sendOwnerPush } from "@/lib/webPush";
 import { PAY_LINK_BLOCKED_MESSAGE, payLinkAllowed } from "@/lib/payLinkAllowed";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { cancelTossPayment } from "@/lib/orderPricing";
-import { productTypeSummary, sendPaymentCompletedOwner, sendReservationReceived } from "@/lib/solapi";
+import { productTypeSummary, sendReservationReceived } from "@/lib/solapi";
 
 export async function POST(request: NextRequest) {
   try {
@@ -114,13 +115,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 사장님 알림톡
+    // 사장님 휴대폰 알림 먼저 → 알림톡 (휴대폰 알림이 갔으면 10분 뒤에, 그 사이 예약 상태를 바꾸면 안 보냄 · 당일 예약은 바로)
     try {
       const { data: company } = await adminClient
         .from("companies")
         .select("name, slug")
         .eq("id", reservation.company_id)
         .single();
+
+      const pushed = isDemoCompany || !company?.slug ? 0 : await sendOwnerPush(adminClient, reservation.company_id, {
+        title: "링크 결제가 완료됐어요",
+        body: `${reservation.orderer_name ?? "손님"} · ${reservation.final_price?.toLocaleString() ?? ""}원 · ${reservation.desired_date ?? ""}${reservation.desired_time ? ` ${reservation.desired_time}` : ""}`,
+        url: `/${company.slug}/admin/dashboard?tab=reservations`,
+      });
 
       // 사장님이 '예약 접수 알림톡 받기'를 해제했으면 링크결제 완료 알림도 보내지 않는다
       const ownerPhone = company?.slug && !isDemoCompany && (await ownerWantsAlimtalk(adminClient, reservation.company_id, "new_order"))
@@ -133,15 +140,25 @@ export async function POST(request: NextRequest) {
 
         const desiredDateTime = `${reservation.desired_date}${reservation.desired_time ? ` ${reservation.desired_time}` : ""}`;
 
-        await sendPaymentCompletedOwner({
-          to: ownerPhone,
-          companyName: company.name,
-          ordererName: reservation.orderer_name,
-          ordererPhone: reservation.orderer_phone,
-          productType,
-          deliveryType: reservation.delivery_type,
-          desiredDateTime,
-          finalPrice: reservation.final_price,
+        await deliverOwnerAlimtalk(adminClient, {
+          companyId: reservation.company_id,
+          reservationId: reservation.id,
+          desiredDate: reservation.desired_date,
+          status: reservation.status,
+          pushed,
+          job: {
+            kind: "payment_completed",
+            args: {
+              to: ownerPhone,
+              companyName: company.name,
+              ordererName: reservation.orderer_name,
+              ordererPhone: reservation.orderer_phone,
+              productType,
+              deliveryType: reservation.delivery_type,
+              desiredDateTime,
+              finalPrice: reservation.final_price,
+            },
+          },
         });
       }
     } catch (alimErr) {
