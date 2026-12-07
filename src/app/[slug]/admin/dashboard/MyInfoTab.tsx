@@ -28,9 +28,11 @@ interface Props {
     unconfirmed: boolean;
     onSaved?: (patch: Record<string, unknown>) => void;
   };
+  /** 운영자 화면 — '휴대폰 알림 받기'(판매 신청 접수) 칸을 보여 준다 */
+  operatorPush?: boolean;
 }
 
-export default function MyInfoTab({ loginPath, email, isOAuth, profileName, profilePhone, initialTwoFactorEnabled, alimtalk }: Props) {
+export default function MyInfoTab({ loginPath, email, isOAuth, profileName, profilePhone, initialTwoFactorEnabled, alimtalk, operatorPush }: Props) {
   // 사장님 알림톡 받기 — 누르면 바로 저장
   const [notify, setNotify] = useState({ newOrder: alimtalk?.newOrder ?? true, unconfirmed: alimtalk?.unconfirmed ?? true });
   const [notifySaving, setNotifySaving] = useState<string | null>(null);
@@ -333,6 +335,16 @@ export default function MyInfoTab({ loginPath, email, isOAuth, profileName, prof
           </div>
         </div>
       </div>
+
+      {/* 운영자 — 판매 신청 접수 휴대폰 알림 */}
+      {operatorPush && (
+        <div className="bg-white -mx-4 md:mx-0 py-5 px-4 md:rounded-2xl md:p-6">
+          <div className="max-w-md">
+            <h3 className="text-sm font-medium text-gray-900">휴대폰 알림 받기</h3>
+            <PushNotifySetting audience="operator" />
+          </div>
+        </div>
+      )}
 
       {/* 휴대폰 알림(웹 푸시) · 사장님 알림톡 — 헷갈리지 않게 칸을 나눈다 */}
       {alimtalk && (

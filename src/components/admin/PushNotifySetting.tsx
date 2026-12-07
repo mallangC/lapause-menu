@@ -20,7 +20,16 @@ export const isMobileDevice = () => isIos() || /Android|Mobi/i.test(navigator.us
 const isStandalone = () =>
   window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
-export default function PushNotifySetting({ companyId }: { companyId: string }) {
+type Audience = "owner" | "operator";
+/** 받는 사람마다 다른 말 — 사장님: 새 예약 · 운영자: 판매 신청 */
+const COPY: Record<Audience, { what: string; screen: string; path: string }> = {
+  owner: { what: "새 예약이 접수되면", screen: "Flo.Aide 사장님 화면", path: "내 정보 → 휴대폰 알림 받기" },
+  operator: { what: "판매 신청이 접수되면", screen: "Flo.Aide 운영자 화면", path: "내 정보 → 휴대폰 알림 받기" },
+};
+
+/** 사장님은 companyId, 운영자는 audience="operator" */
+export default function PushNotifySetting({ companyId, audience = "owner" }: { companyId?: string; audience?: Audience }) {
+  const copy = COPY[audience];
   const [state, setState] = useState<State>("loading");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +72,7 @@ export default function PushNotifySetting({ companyId }: { companyId: string }) 
       const res = await fetch("/api/push/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ companyId, subscription: sub.toJSON() }),
+        body: JSON.stringify(audience === "operator" ? { audience, subscription: sub.toJSON() } : { companyId, subscription: sub.toJSON() }),
       });
       if (!res.ok) throw new Error("save");
       setState("on");
@@ -97,7 +106,7 @@ export default function PushNotifySetting({ companyId }: { companyId: string }) 
   };
 
   if (state === "loading") return null;
-  if (state === "pc") return <PushPhoneGuide />;
+  if (state === "pc") return <PushPhoneGuide audience={audience} />;
 
   const on = state === "on";
   const canToggle = state === "on" || state === "off";
@@ -107,7 +116,7 @@ export default function PushNotifySetting({ companyId }: { companyId: string }) 
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm text-gray-800">이 휴대폰으로 알림 받기 <span className="text-xs text-gold-600">무료</span></p>
-          <p className="text-xs text-gray-400 mt-0.5 break-keep">새 예약이 접수되면 이 휴대폰으로 바로 알려 드려요.</p>
+          <p className="text-xs text-gray-400 mt-0.5 break-keep">{copy.what} 이 휴대폰으로 바로 알려 드려요.</p>
         </div>
         {canToggle && (
           <button
@@ -144,32 +153,33 @@ export default function PushNotifySetting({ companyId }: { companyId: string }) 
 }
 
 /** PC 웹 — 스위치 대신 휴대폰에서 켜는 방법 (미리보기에서도 같이 쓴다) */
-export function PushPhoneGuide() {
+export function PushPhoneGuide({ audience = "owner" }: { audience?: Audience }) {
+  const copy = COPY[audience];
   const b = "font-medium text-gray-800";
   return (
     <div className="py-3">
-      <p className="text-xs text-gray-500 break-keep">새 예약이 접수되면 휴대폰으로 바로 알려 드려요 <span className="text-gold-600">(무료)</span>. 휴대폰에서 한 번만 설정하면 돼요.</p>
+      <p className="text-xs text-gray-500 break-keep">{copy.what} 휴대폰으로 바로 알려 드려요 <span className="text-gold-600">(무료)</span>. 휴대폰에서 한 번만 설정하면 돼요.</p>
       <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
         <div className="rounded-xl bg-gray-50 px-3 py-2.5 text-xs text-gray-600 break-keep leading-relaxed">
           <p className={`${b} mb-1`}>아이폰</p>
           <ol className="list-decimal pl-4 space-y-0.5">
-            <li><b className={b}>사파리</b>로 Flo.Aide 사장님 화면에 로그인</li>
+            <li><b className={b}>사파리</b>로 {copy.screen}에 로그인</li>
             <li>아래쪽 <b className={b}>공유 버튼</b> → <b className={b}>홈 화면에 추가</b></li>
             <li>홈 화면의 <b className={b}>Flo.Aide 아이콘</b>으로 열기</li>
-            <li><b className={b}>내 정보 → 알림 받기</b>에서 활성화</li>
+            <li><b className={b}>{copy.path}</b>에서 활성화</li>
           </ol>
         </div>
         <div className="rounded-xl bg-gray-50 px-3 py-2.5 text-xs text-gray-600 break-keep leading-relaxed">
           <p className={`${b} mb-1`}>안드로이드</p>
           <ol className="list-decimal pl-4 space-y-0.5">
-            <li><b className={b}>크롬</b>으로 Flo.Aide 사장님 화면에 로그인</li>
-            <li><b className={b}>내 정보 → 알림 받기</b>에서 활성화</li>
+            <li><b className={b}>크롬</b>으로 {copy.screen}에 로그인</li>
+            <li><b className={b}>{copy.path}</b>에서 활성화</li>
             <li>알림 허용을 물으면 <b className={b}>허용</b></li>
           </ol>
           <p className="mt-1 text-gray-400">홈 화면에 추가해 두면 앱처럼 바로 열 수 있어요.</p>
         </div>
       </div>
-      <p className="mt-2 text-xs text-gray-400 break-keep">설정하면 바로 확인 알림이 가요. 이후 새 예약이 접수될 때마다 휴대폰으로 알림이 가요.</p>
+      <p className="mt-2 text-xs text-gray-400 break-keep">설정하면 바로 확인 알림이 가요. 이후 {audience === "operator" ? "판매 신청이 접수될" : "새 예약이 접수될"} 때마다 휴대폰으로 알림이 가요.</p>
     </div>
   );
 }

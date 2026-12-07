@@ -3,7 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendWebPush } from "@/lib/webPush";
 
-// 사장님 '이 기기로 알림 받기' — 기기 등록(POST)·해제(DELETE), 공개 키(GET)
+// '휴대폰 알림 받기' — 기기 등록(POST)·해제(DELETE), 공개 키(GET)
+// 사장님(companyId — 새 예약) · 운영자(audience: "operator" — 판매 신청 접수)
 
 /** 기기가 알림을 구독할 때 쓰는 공개 키 */
 export async function GET() {
@@ -19,15 +20,44 @@ export async function POST(request: NextRequest) {
 
   const body = await request.json().catch(() => null) as {
     companyId?: string;
+    audience?: "owner" | "operator";
     slug?: string;
     subscription?: { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
   } | null;
   const endpoint = body?.subscription?.endpoint;
   const p256dh = body?.subscription?.keys?.p256dh;
   const auth = body?.subscription?.keys?.auth;
-  if (!body?.companyId || !endpoint || !p256dh || !auth || !/^https:\/\//.test(endpoint)) {
+  if (!endpoint || !p256dh || !auth || !/^https:\/\//.test(endpoint)) {
     return NextResponse.json({ error: "잘못된 요청이에요." }, { status: 400 });
   }
+  const userAgent = request.headers.get("user-agent")?.slice(0, 300) ?? null;
+
+  // 운영자 — 판매 신청 접수 알림
+  if (body?.audience === "operator") {
+    const { data: me } = await supabase.from("profiles").select("role").eq("user_id", user.id).maybeSingle();
+    if (me?.role !== "operator") return NextResponse.json({ error: "권한이 없어요." }, { status: 403 });
+    const { error } = await createAdminClient().from("push_subscriptions").upsert(
+      { audience: "operator", company_id: null, user_id: user.id, endpoint, p256dh, auth, user_agent: userAgent },
+      { onConflict: "endpoint" },
+    );
+    if (error) {
+      console.error("[push/subscribe] 운영자 저장 실패:", error.message);
+      return NextResponse.json({ error: "저장하지 못했어요. 다시 시도해 주세요." }, { status: 500 });
+    }
+    try {
+      await sendWebPush({ endpoint, p256dh, auth }, {
+        title: "알림이 활성화됐어요",
+        body: "판매 신청이 접수되면 이 휴대폰으로 바로 알려 드려요.",
+        url: "/admin/dashboard?tab=myinfo",
+        tag: "push-enabled",
+      });
+    } catch (err) {
+      console.warn("[push/subscribe] 확인 알림 실패:", err);
+    }
+    return NextResponse.json({ ok: true });
+  }
+
+  if (!body?.companyId) return NextResponse.json({ error: "잘못된 요청이에요." }, { status: 400 });
 
   // 내 매장인지 확인
   const { data: company } = await supabase.from("companies").select("id, slug").eq("id", body.companyId).eq("owner_id", user.id).maybeSingle();
@@ -35,7 +65,7 @@ export async function POST(request: NextRequest) {
 
   const admin = createAdminClient();
   const { error } = await admin.from("push_subscriptions").upsert(
-    { company_id: company.id, user_id: user.id, endpoint, p256dh, auth, user_agent: request.headers.get("user-agent")?.slice(0, 300) ?? null },
+    { audience: "owner", company_id: company.id, user_id: user.id, endpoint, p256dh, auth, user_agent: userAgent },
     { onConflict: "endpoint" },
   );
   if (error) {

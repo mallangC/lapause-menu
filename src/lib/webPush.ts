@@ -126,20 +126,46 @@ export async function sendOwnerPush(
   try {
     if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) return 0;
     const { data: subs } = await db.from("push_subscriptions").select("endpoint, p256dh, auth").eq("company_id", companyId);
-    if (!subs?.length) return 0;
-    const results = await Promise.allSettled((subs as PushSubscriptionRow[]).map((s) => sendWebPush(s, message)));
-    // 사장님이 알림을 끄거나 앱을 지운 기기 — 목록에서 지운다
-    const gone = (subs as PushSubscriptionRow[]).filter((_, i) => {
-      const r = results[i];
-      return r.status === "fulfilled" && (r.value === 404 || r.value === 410);
-    }).map((s) => s.endpoint);
-    if (gone.length) await db.from("push_subscriptions").delete().in("endpoint", gone);
-    results.forEach((r) => {
-      if (r.status === "rejected") console.warn("[webPush] 발송 실패:", r.reason);
-    });
-    return results.filter((r) => r.status === "fulfilled" && r.value >= 200 && r.value < 300).length;
+    return await sendToSubscriptions(db, (subs ?? []) as PushSubscriptionRow[], message);
   } catch (err) {
     console.warn("[webPush] 오류:", err);
     return 0;
   }
+}
+
+/** 운영자가 알림을 켠 모든 기기로 (판매 신청 접수 등) — 실패해도 원래 처리는 막지 않는다 */
+export async function sendOperatorPush(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  db: SupabaseClient<any, any, any>,
+  message: PushMessage,
+): Promise<number> {
+  try {
+    if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) return 0;
+    const { data: subs } = await db.from("push_subscriptions").select("endpoint, p256dh, auth").eq("audience", "operator");
+    return await sendToSubscriptions(db, (subs ?? []) as PushSubscriptionRow[], message);
+  } catch (err) {
+    console.warn("[webPush] 운영자 알림 오류:", err);
+    return 0;
+  }
+}
+
+/** 기기 목록으로 보내고, 끝난 기기는 지우고, 전달된 기기 수를 돌려준다 */
+async function sendToSubscriptions(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  db: SupabaseClient<any, any, any>,
+  subs: PushSubscriptionRow[],
+  message: PushMessage,
+): Promise<number> {
+  if (!subs.length) return 0;
+  const results = await Promise.allSettled(subs.map((s) => sendWebPush(s, message)));
+  // 알림을 끄거나 앱을 지운 기기 — 목록에서 지운다
+  const gone = subs.filter((_, i) => {
+    const r = results[i];
+    return r.status === "fulfilled" && (r.value === 404 || r.value === 410);
+  }).map((s) => s.endpoint);
+  if (gone.length) await db.from("push_subscriptions").delete().in("endpoint", gone);
+  results.forEach((r) => {
+    if (r.status === "rejected") console.warn("[webPush] 발송 실패:", r.reason);
+  });
+  return results.filter((r) => r.status === "fulfilled" && r.value >= 200 && r.value < 300).length;
 }

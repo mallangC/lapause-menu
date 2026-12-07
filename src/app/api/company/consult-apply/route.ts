@@ -2,6 +2,8 @@ import { blockIfInactive } from "@/lib/requireActiveCompany";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { sendSalesApplyOperator } from "@/lib/solapi";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { sendOperatorPush } from "@/lib/webPush";
 
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
@@ -55,5 +57,11 @@ export async function POST(request: NextRequest) {
   } catch (e) {
     console.error("[consult-apply] 운영자 알림 실패:", e);
   }
+  // 운영자 휴대폰 알림 (운영자 화면 > 내 정보에서 켠 기기)
+  await sendOperatorPush(createAdminClient(), {
+    title: "판매 신청이 접수됐어요",
+    body: `${company.name ?? "매장"} — 검증 관리에서 확인해 주세요.`,
+    url: "/admin/dashboard?tab=verification",
+  });
   return NextResponse.json({ ok: true });
 }

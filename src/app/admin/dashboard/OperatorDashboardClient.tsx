@@ -85,6 +85,12 @@ const PIE_COLORS = ["#c9a96e", "#60a5fa", "#34d399", "#a87c4a"];
 
 export default function OperatorDashboardClient({ companies, reservations, products, billingLogs, reservationLogs, me }: Props) {
   const [activeTab, setActiveTab] = useState<"overview" | "stores" | "billing" | "promoCodes" | "settlements" | "verification" | "reservationLogs" | "consultAnalytics" | "myinfo">("overview");
+  // 주소의 ?tab= 으로 열기 (휴대폰 알림을 누르면 검증 관리로 바로)
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    const tabs = ["overview", "stores", "billing", "promoCodes", "settlements", "verification", "reservationLogs", "consultAnalytics", "myinfo"] as const;
+    if (t && (tabs as readonly string[]).includes(t)) setActiveTab(t as (typeof tabs)[number]);
+  }, []);
   // 모바일 탭 줄 — 고른 탭(알림 종에서 검증 관리로 넘어온 경우 등)이 화면 밖이면 보이게 민다
   const tabRowRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -482,6 +488,7 @@ export default function OperatorDashboardClient({ companies, reservations, produ
             profileName={me.name}
             profilePhone={me.phone}
             initialTwoFactorEnabled={me.twoFactorEnabled}
+            operatorPush
           />
         )}
 
