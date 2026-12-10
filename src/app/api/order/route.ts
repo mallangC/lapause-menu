@@ -1,4 +1,6 @@
 import { findOrderByPayment, findRecentTransferOrder, TOSS_ALREADY_PROCESSED } from "@/lib/orderIdempotency";
+import { cleanVisitorId } from "@/lib/visitor";
+import { inquiryAttribution } from "@/lib/inquiry/attribution";
 import { deliverOwnerAlimtalk, ownerWantsAlimtalk } from "@/lib/ownerAlimtalk";
 import { sendOwnerPush } from "@/lib/webPush";
 import { transferOrderAllowed } from "@/lib/transferRateLimit";
@@ -52,6 +54,8 @@ interface OrderBody {
   paymentOrderId?: string;
   paymentAmount?: number;
   trafficSource?: string | null;
+  /** 방문자 식별값 (브라우저마다 무작위) — 문의 후 주문인지 이어 보는 데 쓴다 */
+  visitorId?: string | null;
   /** 주문 경로 — 상품 상세에서 수량 2개 이상으로 바로 예약했으면 product_detail, 장바구니면 cart */
   orderPath?: string | null;
   /** 선물 정보 (선택) — 맞춤주문 1단계와 같은 항목 */
@@ -250,6 +254,9 @@ export async function POST(request: NextRequest) {
     const { delivery, deliveryType, desiredDate, desiredTime, requests, preparedColor } = body;
 
     // 손님은 예약 테이블에 직접 쓸 수 없으므로 서버 전용 클라이언트로 저장
+    // 같은 방문자가 7일 안에 문의했으면 — AI 답을 보고 한 주문인지, 사장님에게 문의한 뒤 한 주문인지
+    const visitorId = cleanVisitorId(body.visitorId);
+    const viaInquiry = await inquiryAttribution(adminClient, companyId, visitorId).catch(() => null);
     const { data: insertData, error: insertError } = await adminClient.from("reservations").insert({
       company_id: companyId,
       customer_profile_id: customerProfileId,
@@ -290,6 +297,8 @@ export async function POST(request: NextRequest) {
       recipient_gender: giftText(body.gift?.recipientGender),
       recipient_age: giftText(body.gift?.recipientAge),
       traffic_source: normalizeTrafficSource(body.trafficSource) ?? "direct",
+      visitor_id: visitorId,
+      ...(viaInquiry ?? {}),
     }).select("id, order_token");
 
     if (insertError) {

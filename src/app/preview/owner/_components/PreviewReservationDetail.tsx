@@ -865,6 +865,8 @@ export default function PreviewReservationDetail({
               </Row>
               {/* 유입 — 손님이 직접 한 주문만 (사장님 추가·링크결제는 유입이 없어 줄을 뺀다) */}
               {r.order_path !== "manual" && r.order_path !== "pay_link" && <Row label="유입">{trafficSourceLabel(r.traffic_source)}</Row>}
+              {/* 문의 — 같은 손님이 주문 전 7일 안에 첫 화면 '궁금한 게 있어요'로 물어봤으면 */}
+              {r.inquiry_via && <Row label="문의">{r.inquiry_via === "ai" ? "AI 답변을 보고 주문" : "사장님께 문의한 뒤 주문"}</Row>}
               {r.created_at && <Row label="접수">{formatDateTime(r.created_at)}</Row>}
               {r.naver_booking_id && <Row label="예약번호">{r.naver_booking_id} <span className="text-gray-400">(네이버)</span></Row>}
             </SectionCard>

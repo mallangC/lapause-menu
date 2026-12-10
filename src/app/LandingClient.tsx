@@ -81,7 +81,7 @@ const hero = { headline: "상담 시간은 줄이고\n예약은 편리하게", s
 
 const capabilities = [
   { title: "맞춤 상담", desc: "손님이 대화하듯 고르면 주문서까지 정리돼요.", img: "/landing/cap-order.webp", mobileImg: "/landing/cap-order-m.webp" },
-  { title: "전자 메뉴판", desc: "사진·가격을 한눈에 보여줘 상품 문의가 줄어요.", img: "/landing/cap-menu.webp", mobileImg: "/landing/cap-menu-m.webp" },
+  { title: "전자 메뉴", desc: "사진·가격을 한눈에 보여줘 상품 문의가 줄어요.", img: "/landing/cap-menu.webp", mobileImg: "/landing/cap-menu-m.webp" },
   { title: "링크결제", desc: "전화·DM 상담으로 정한 주문도 결제 링크 하나로 마무리해요.", img: "/landing/cap-paylink.webp", mobileImg: "/landing/cap-paylink-m.webp" },
   { title: "예약 관리", desc: "상담 내용이 담긴 예약을 월별로 한눈에 확인하세요.", img: "/landing/cap-reservation.webp", mobileImg: "/landing/cap-reservation-m.webp" },
   { title: "네이버 예약 연동", desc: "네이버 예약도 예약 관리에 자동으로 추가돼요. 확인 전에는 알림으로 알려 드려요.", img: "/landing/cap-naver.webp", mobileImg: "/landing/cap-naver-m.webp" },
@@ -92,7 +92,7 @@ const capabilities = [
 
 const steps = [
   { num: "01", title: "한달 무료로 시작", desc: "회원가입 후 가게 정보를 입력하세요." },
-  { num: "02", title: "상품 등록", desc: "사진과 가격을 입력하면 메뉴판 완성." },
+  { num: "02", title: "상품 등록", desc: "사진과 가격을 입력하면 메뉴 완성." },
   { num: "03", title: "맞춤 주문 신청", desc: "사업자 등록증·통장 사본을 제출하면 맞춤 주문 기능이 활성화됩니다." },
   { num: "04", title: "맞춤 주문 설정", desc: "고객이 꽃·색상·예산을 직접 선택할 수 있게 설정하세요." },
   { num: "05", title: "운영 시작", desc: "링크를 공유하는 순간 예약을 받을 수 있습니다." },
@@ -719,7 +719,7 @@ export default function Landing() {
                 <p className="text-[13px] font-semibold mb-5" style={{ color: "rgba(201,169,110,0.7)" }}>Flo.Aide 사용 후</p>
                 <ul className="space-y-4">
                   {[
-                    "상품 사진·가격은 메뉴판에서 바로 확인",
+                    "상품 사진·가격은 메뉴에서 바로 확인",
                     "대화형 상담이 원하는 꽃을 대신 물어봐요",
                     "상담 내용이 예약에 그대로 남아요",
                     "손님이 날짜·시간까지 직접 선택",

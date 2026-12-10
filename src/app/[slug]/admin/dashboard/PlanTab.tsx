@@ -156,7 +156,7 @@ export default function PlanTab({ companyId, customerName, plan, subscriptionPla
             <p className={`text-sm font-semibold ${warn ? "text-red-500" : "text-gold-600"}`}>무료 체험 중 · D-{daysLeft}</p>
             <p className="text-xs text-gray-500 break-keep">
               {trialEndsAt ? `${formatDate(trialEndsAt)}까지` : "체험 기간 동안"} 모든 기능을 무료로 이용할 수 있어요.
-              체험이 끝나면 관리자 화면은 보기만 할 수 있고, 손님 메뉴판은 비공개로 전환돼요.
+              체험이 끝나면 관리자 화면은 보기만 할 수 있고, 손님 메뉴는 비공개로 전환돼요.
             </p>
             <p className="text-xs text-gray-500 break-keep">지금 구독하셔도 남은 무료 기간은 그대로이고, 체험이 끝나는 날부터 결제돼요.</p>
           </div>
@@ -446,7 +446,7 @@ export default function PlanTab({ companyId, customerName, plan, subscriptionPla
                 </div>
                 <ul className="text-xs text-gray-500 space-y-1.5 bg-beige-50 rounded-xl p-4">
                   <li>· 해지 후에도 현재 구독 기간까지는 정상 이용 가능합니다.</li>
-                  <li>· 기간 종료 후 메뉴판이 비공개 처리됩니다.</li>
+                  <li>· 기간 종료 후 메뉴가 비공개 처리됩니다.</li>
                   <li>· 잔여 기간에 대한 환불은 제공되지 않습니다.</li>
                 </ul>
                 <div className="flex gap-2 pt-1">

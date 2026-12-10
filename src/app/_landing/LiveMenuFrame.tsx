@@ -59,5 +59,5 @@ export default function LivePreviewFrame({ src, title, viewportWidth, viewportHe
 
 /** 랜딩 '전자 메뉴판' — 프리뷰 메뉴판 휴대폰 화면 */
 export function LiveMenuFrame() {
-  return <LivePreviewFrame src="/preview/customer/menu" title="전자 메뉴판 미리보기" viewportWidth={390} />;
+  return <LivePreviewFrame src="/preview/customer/menu" title="전자 메뉴 미리보기" viewportWidth={390} />;
 }

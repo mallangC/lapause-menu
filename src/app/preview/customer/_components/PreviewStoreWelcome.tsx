@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { AFTER_HOURS_OFF } from "@/lib/afterHours";
 import StoreWelcomeClient from "@/app/[slug]/StoreWelcomeClient";
 import type { StoreFooterProps } from "@/components/main/StoreFooter";
 import type { RecProduct } from "@/app/[slug]/StoreWelcomeClient";
@@ -65,6 +66,8 @@ export default function PreviewStoreWelcome({ logoNode, themeVars, photos, sizeC
         footer={{ ...footer, onLinkClick: showLinkNotice }}
         // '궁금한 게 있어요' — 예시 매장 설정으로 답한다 (문의 버튼은 미리보기라 예시 전화만)
         // 숨겨 둔 기능 — STORE_FAQ_ENABLED 가 false 면 미리보기에서도 보이지 않는다
+        // 직접 물어보기 — 미리보기는 AI를 부르지 않고 동작 안내만
+        inquiry={STORE_FAQ_ENABLED ? "preview" : false}
         faq={!STORE_FAQ_ENABLED ? undefined : {
           colorPickEnabled: true,
           colorMinPrice: PREVIEW_COLOR_MIN_PRICE,
@@ -74,6 +77,7 @@ export default function PreviewStoreWelcome({ logoNode, themeVars, photos, sizeC
           closedDates: PREVIEW_CLOSED_DATES,
           dateOverrides: PREVIEW_DATE_OVERRIDES,
           minLeadTimes: PREVIEW_MIN_LEAD_TIMES,
+          afterHours: AFTER_HOURS_OFF,
           deliveryEnabled: true,
           deliveryFees: PREVIEW_DELIVERY_FEES,
           address: PREVIEW_STORE_ADDRESS,

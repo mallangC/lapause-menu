@@ -61,7 +61,7 @@ export default function RefundPage() {
           <section className="p-6 border-b border-beige-100 space-y-3">
             <h2 className="font-semibold text-gray-900 text-base">5. 취소·환불 신청 방법</h2>
             <ul className="list-disc list-inside space-y-1.5">
-              <li>주문한 매장에 직접 연락해 취소를 요청해주세요. 매장 연락처는 매장 메뉴판 페이지에서 확인할 수 있습니다.</li>
+              <li>주문한 매장에 직접 연락해 취소를 요청해주세요. 매장 연락처는 매장 메뉴 페이지에서 확인할 수 있습니다.</li>
               <li>매장에서 주문을 취소하면 카드 결제는 결제하신 수단으로 자동 취소되며, 취소 안내 메시지가 발송됩니다.</li>
               <li>카드사 취소 반영까지 영업일 기준 3~7일이 걸릴 수 있습니다.</li>
               <li>무통장 입금 등 카드 외 결제는 매장이 직접 환불해 드립니다.</li>

@@ -10,6 +10,8 @@ import { useEffect, useRef, useState } from "react";
 const dirtyTabs = new Map<string, boolean>();
 /** 이 탭에 저장하지 않은 내용이 있는지 */
 export const hasUnsaved = (key: string) => dirtyTabs.get(key) === true;
+/** 어느 탭이든 저장하지 않은 내용이 있는지 (당겨서 새로고침 전에 묻는 데 쓴다) */
+export const hasAnyUnsaved = () => [...dirtyTabs.values()].some(Boolean);
 
 let unloadBound = false;
 const bindUnload = () => {

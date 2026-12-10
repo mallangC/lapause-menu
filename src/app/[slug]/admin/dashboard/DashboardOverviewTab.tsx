@@ -116,7 +116,7 @@ function OnboardingResumeCard({ companyId, slug, settings, onSettingsSaved }: { 
           <p className="text-sm font-semibold text-gray-800">
             시작 설정 <span className="text-gold-600 tabular-nums">{at + 1}/{ONBOARDING_SECTIONS.length}</span>
           </p>
-          <p className="text-xs text-gray-500 mt-0.5">몇 가지만 답하면 메뉴판 준비가 끝나요.</p>
+          <p className="text-xs text-gray-500 mt-0.5">몇 가지만 답하면 메뉴 준비가 끝나요.</p>
           <p className="text-xs text-gray-500 mt-0.5">카톡으로 말씀 주시면 매장 세팅을 같이 해 드려요.</p>
         </div>
         {/* 혼자 할지, 도움을 받을지 — 버튼 두 개를 나란히 (문의는 카카오 채널 1:1 채팅창으로 바로) */}

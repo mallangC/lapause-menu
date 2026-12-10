@@ -287,11 +287,11 @@ export default function NoticePage() {
               <h2 className="text-xl font-medium text-gray-900">서비스 소개</h2>
             </div>
             <p className="text-sm text-gray-500 leading-relaxed">
-              Flo.Aide는 꽃집 사장님이 링크 하나로 공유할 수 있는 예쁜 전자 메뉴판을 만들어, 매장을 홍보하고 바로 판매까지 이어갈 수 있게 해주는 서비스입니다.
+              Flo.Aide는 꽃집 사장님이 링크 하나로 공유할 수 있는 예쁜 전자 메뉴를 만들어, 매장을 홍보하고 바로 판매까지 이어갈 수 있게 해주는 서비스입니다.
               손님은 앱 설치 없이 매장 링크(<code className="bg-beige-200 px-1.5 py-0.5 rounded text-xs text-gray-700">flo-aide.com/매장주소</code>) 하나로 상품을 둘러보고 맞춤 주문을 신청할 수 있습니다.
               사장님은 관리자 페이지에서 상품·예약·정산까지 한 곳에서 처리할 수 있습니다.
             </p>
-            <Fig src="/notice/intro.jpg" alt="전자 메뉴판 화면" />
+            <Fig src="/notice/intro.jpg" alt="전자 메뉴 화면" />
           </section>
 
           {/* 처음 시작하는 방법 */}

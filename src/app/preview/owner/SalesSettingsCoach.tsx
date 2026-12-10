@@ -10,7 +10,7 @@ const STEPS: CoachStep[] = [
     mobileRadius: 0,
     mobilePadX: 16,
     title: "판매 기능",
-    body: "판매 신청이 승인돼야 활성화할 수 있어요.\n활성화하면 메뉴판에서 주문과 결제를 받을 수 있어요.\n잠시 주문을 쉬고 싶을 땐 비활성화하면 메뉴판만 보여요.",
+    body: "판매 신청이 승인돼야 활성화할 수 있어요.\n활성화하면 메뉴에서 주문과 결제를 받을 수 있어요.\n잠시 주문을 쉬고 싶을 땐 비활성화하면 메뉴만 보여요.",
   },
   {
     selectors: ['[data-coach="rs-delivery"]'],

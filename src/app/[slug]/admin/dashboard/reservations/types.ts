@@ -69,6 +69,8 @@ export interface Reservation {
   order_path?: string | null;
   /** 유입 출처: instagram / naver / kakao / qr / direct ... (예전 주문은 null) */
   traffic_source?: string | null;
+  /** 주문 전 7일 안에 한 문의 — ai: AI 답을 보고 주문 / owner: 사장님에게 문의한 뒤 주문 */
+  inquiry_via?: "ai" | "owner" | null;
   payment_token: string | null;
   payment_link_expires_at: string | null;
   payment_id: string | null;

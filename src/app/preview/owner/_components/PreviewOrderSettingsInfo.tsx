@@ -20,7 +20,7 @@ export default function PreviewOrderSettingsInfo() {
               판매 신청이 필요해요
             </p>
             <p className="text-sm text-gray-500 leading-relaxed">
-              메뉴판과 상품 등록은 가입하자마자 바로 쓸 수 있어요.
+              메뉴와 상품 등록은 가입하자마자 바로 쓸 수 있어요.
               <br />
               장바구니·맞춤주문·결제 같은 판매 기능은 판매 신청이 승인되면 켤 수 있어요.
             </p>

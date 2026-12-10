@@ -10,7 +10,7 @@ const STEPS: CoachStep[] = [
     mobileRadius: 0,
     mobilePadX: 16,
     title: "배경색",
-    body: "손님 메뉴판 전체의 바탕 색이에요.\n색 하나만 고르면 나머지 색도\n자동으로 어울리게 맞춰져요.",
+    body: "손님 메뉴 전체의 바탕 색이에요.\n색 하나만 고르면 나머지 색도\n자동으로 어울리게 맞춰져요.",
   },
   {
     selectors: ['[data-coach="ds-accent"]'],
@@ -19,14 +19,14 @@ const STEPS: CoachStep[] = [
     mobileRadius: 0,
     mobilePadX: 16,
     title: "포인트색",
-    body: "버튼과 강조 글씨에 쓰이는 색이에요.\n매장 간판이나 로고 색을 넣으면\n메뉴판이 한눈에 우리 매장처럼 보여요.",
+    body: "버튼과 강조 글씨에 쓰이는 색이에요.\n매장 간판이나 로고 색을 넣으면\n메뉴가 한눈에 우리 매장처럼 보여요.",
   },
   {
     selectors: ['[data-coach="ds-preview"]'],
     noDot: true,
     pad: 0,
     title: "미리보기",
-    body: "고른 색이 메뉴판에서 어떻게 보이는지\n간단히 확인할 수 있어요.",
+    body: "고른 색이 메뉴에서 어떻게 보이는지\n간단히 확인할 수 있어요.",
   },
   {
     selectors: ['[data-coach="ds-reset"]'],
@@ -42,7 +42,7 @@ export default function DesignCoach() {
       storageKey="preview_coach_owner_design"
       intro={{
         title: "디자인 화면이에요",
-        body: "색 두 가지만 바꿔도 손님 메뉴판에\n우리 매장만의 분위기를 담을 수 있어요.",
+        body: "색 두 가지만 바꿔도 손님 메뉴에\n우리 매장만의 분위기를 담을 수 있어요.",
       }}
       steps={STEPS}
       outro={{

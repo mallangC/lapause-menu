@@ -114,7 +114,7 @@ export default async function OrderStatusPage({ params }: { params: Promise<{ sl
         <main className="flex-1 max-w-lg w-full mx-auto px-4 py-16 text-center space-y-4">
           <p className="text-lg font-medium text-gray-900">확인 기간이 지난 주문이에요</p>
           <p className="text-sm text-gray-500 break-keep">주문 확인 페이지는 수령 후 {OPEN_DAYS}일 동안 열려 있어요.<br />궁금한 점은 매장으로 문의해 주세요.</p>
-          <Link href={`/${slug}/menu`} className="inline-block mt-2 px-6 py-3 rounded-full bg-gold-500 text-white text-sm font-medium">메뉴판 보기</Link>
+          <Link href={`/${slug}/menu`} className="inline-block mt-2 px-6 py-3 rounded-full bg-gold-500 text-white text-sm font-medium">메뉴 보기</Link>
         </main>
         <StoreFooter {...footer} />
       </div>

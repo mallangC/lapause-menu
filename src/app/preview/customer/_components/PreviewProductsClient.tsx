@@ -418,7 +418,7 @@ export default function PreviewProductsClient({
           style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 84px)", background: "rgba(24,19,14,0.92)" }}
           role="status"
         >
-          실제 메뉴판에서는 {linkNotice} 연결돼요.
+          실제 메뉴에서는 {linkNotice} 연결돼요.
           <br />
           <span className="text-white/60">미리보기라 이동하지 않아요.</span>
         </div>

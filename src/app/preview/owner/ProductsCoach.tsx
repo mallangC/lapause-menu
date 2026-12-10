@@ -15,7 +15,7 @@ const STEPS: CoachStep[] = [
     radius: 8,
     onEnter: () => send(false),
     title: "상품 추가",
-    body: "메뉴판에 올릴 상품을 여기서 등록해요.\n등록하자마자 손님 메뉴판에 바로 보여요.",
+    body: "메뉴에 올릴 상품을 여기서 등록해요.\n등록하자마자 손님 메뉴에 바로 보여요.",
   },
   {
     // 상품 유형 ~ 시즌 묶음만 강조 (추가 창 전체를 덮지 않게)
@@ -45,7 +45,7 @@ const STEPS: CoachStep[] = [
       }, 200);
     },
     title: "상품 정보 입력",
-    body: "상품 정보를 작성하며 어울리는 키워드를 골라요.\n선택한 키워드는 손님 메뉴판의 필터와\n맞춤주문 추천에도 사용돼요.",
+    body: "상품 정보를 작성하며 어울리는 키워드를 골라요.\n선택한 키워드는 손님 메뉴의 필터와\n맞춤주문 추천에도 사용돼요.",
   },
   {
     selectors: ['[data-coach="pd-toggle"]'],
@@ -53,7 +53,7 @@ const STEPS: CoachStep[] = [
     dotShift: [6, -8],
     onEnter: () => send(false),
     title: "노출 활성화 · 비활성화",
-    body: "버튼으로 노출을 비활설화 하면\n바로 손님 메뉴판에서 바로 숨겨져요.\n재료가 떨어지거나 시즌이 지난 상품을\n지우지 않고 잠깐 내릴 때 사용해요.",
+    body: "버튼으로 노출을 비활설화 하면\n바로 손님 메뉴에서 바로 숨겨져요.\n재료가 떨어지거나 시즌이 지난 상품을\n지우지 않고 잠깐 내릴 때 사용해요.",
   },
 ];
 
@@ -72,7 +72,7 @@ export const PRODUCT_EXTRA_STEPS: CoachStep[] = [
       }, 200);
     },
     title: "인기 · 추천 배지",
-    body: "인기·추천 배지를 달아 팔고 싶은 상품을 메뉴판에서 강조할 수 있어요.",
+    body: "인기·추천 배지를 달아 팔고 싶은 상품을 메뉴에서 강조할 수 있어요.",
   },
   {
     selectors: ['[data-coach="pd-options"]'],
@@ -87,7 +87,7 @@ export const PRODUCT_EXTRA_STEPS: CoachStep[] = [
       }, 200);
     },
     title: "뱃지 · 추가 옵션 설정",
-    body: "인기·추천 배지를 달아 메뉴판에서 강조할 수 있어요.\n이미 포함됐거나 필요 없는 옵션은\n'추가 불가'로 손님이 고르지 못하게 해요.",
+    body: "인기·추천 배지를 달아 메뉴에서 강조할 수 있어요.\n이미 포함됐거나 필요 없는 옵션은\n'추가 불가'로 손님이 고르지 못하게 해요.",
   },
 ];
 
@@ -98,7 +98,7 @@ export default function ProductsCoach() {
       storageKey="preview_coach_owner_products"
       intro={{
         title: "상품 관리 화면이에요",
-        body: "손님 메뉴판에 보이는 상품을 여기서 관리해요.\n추가·수정한 내용은 메뉴판에 바로 반영돼요.",
+        body: "손님 메뉴에 보이는 상품을 여기서 관리해요.\n추가·수정한 내용은 메뉴에 바로 반영돼요.",
       }}
       steps={STEPS}
       outro={{

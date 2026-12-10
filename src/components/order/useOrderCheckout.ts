@@ -15,6 +15,7 @@ import { colorPickMode, isNearColorDate } from "@/lib/todayColors";
 import { cashReceiptError, type CashReceipt, type PaymentMethod } from "@/lib/payment";
 import { afterHoursSlots, unattendedSlots, UNATTENDED_OFF, type AfterHours, type Unattended } from "@/lib/afterHours";
 import { readTrafficSource } from "@/lib/trafficSource";
+import { getVisitorId } from "@/lib/visitor";
 import { PHOTO_PRODUCT_ID, STYLE_PRODUCT_ID, isVirtualProductId, photoOrderKey, readPhotoOrder } from "@/lib/styleOrder";
 import { ymd, type ConsultForm, type OrderProduct } from "./orderTypes";
 
@@ -456,6 +457,7 @@ export function useOrderCheckout(props: OrderCheckoutProps) {
           finalPrice: d.finalPrice,
           ...payPart,
           trafficSource: d.source,
+          visitorId: getVisitorId(),
           orderPath: o.orderPath,
           // 찾아본 사진 — 이 탭에 보관해 둔 사진을 결제 승인 뒤 서버가 저장한다
           referenceImageData: o.product.id === PHOTO_PRODUCT_ID ? readPhotoOrder(slug) : null,
@@ -481,6 +483,7 @@ export function useOrderCheckout(props: OrderCheckoutProps) {
           preparedColor: d.form.preparedColor,
           ...payPart,
           trafficSource: d.source,
+          visitorId: getVisitorId(),
           orderPath: o.orderPath,
           gift: o.gift ?? null,
         }),

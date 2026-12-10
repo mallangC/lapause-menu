@@ -1,5 +1,6 @@
 "use client";
 
+import InquiriesTab from "./InquiriesTab";
 import { SUBSCRIPTION_INACTIVE_MESSAGE, TRIAL_WARN_DAYS, trialDaysLeft, type Plan } from "@/lib/subscriptionAccess";
 import NaverMailPanel from "./NaverMailPanel";
 import NaverBell from "./NaverBell";
@@ -31,8 +32,8 @@ import DashboardOverviewTab from "./DashboardOverviewTab";
 import { TodayColorsPrompt } from "./TodayColors";
 import { notifyMenuChanged } from "@/lib/menuCacheClient";
 
-type Tab = "dashboard" | "reservations" | "products" | "stats" | "settlement" | "company" | "ordersettings" | "business" | "reservation" | "menusettings" | "settings" | "plan" | "myinfo";
-const TABS: Tab[] = ["dashboard", "reservations", "products", "stats", "settlement", "company", "ordersettings", "business", "reservation", "menusettings", "settings", "plan", "myinfo"];
+type Tab = "dashboard" | "reservations" | "inquiries" | "products" | "stats" | "settlement" | "company" | "ordersettings" | "business" | "reservation" | "menusettings" | "settings" | "plan" | "myinfo";
+const TABS: Tab[] = ["dashboard", "reservations", "inquiries", "products", "stats", "settlement", "company", "ordersettings", "business", "reservation", "menusettings", "settings", "plan", "myinfo"];
 /** 아래에 저장 줄이 붙는 설정 탭 */
 const SAVE_BAR_TABS: Tab[] = ["company", "ordersettings", "business", "reservation", "settings"];
 // 주소의 ?tab= 값을 탭으로 — 없거나 모르는 값이면 대시보드
@@ -351,6 +352,7 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
   const mainTabs: { key: Tab; label: string; statsOnly?: boolean }[] = [
     { key: "dashboard", label: "대시보드" },
     { key: "reservations", label: "예약 관리" },
+    { key: "inquiries", label: "문의 관리" },
     { key: "products", label: "상품 관리" },
     { key: "stats", label: "통계", statsOnly: true },
     { key: "settlement", label: "정산", statsOnly: true },
@@ -387,7 +389,7 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
           <Link href={`/${slug}`} className="text-lg font-medium text-gray-900 hover:text-gray-600 transition-colors">
             {companyName} — 관리자
           </Link>
-          {/* 알림 — 어느 탭에서든 (확인하지 않은 네이버 예약 · 읽지 못한 네이버 메일). 로그아웃은 내 정보 탭에 */}
+          {/* 알림 — 어느 탭에서든 (확인하지 않은 네이버 예약 · 읽지 못한 네이버 메일 · 답변 기다리는 문의). 로그아웃은 내 정보 탭에 */}
           {!readOnly && (
             <NaverBell
               companyId={companyId}
@@ -399,6 +401,7 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
                 setNaverOpenRequest({ reservation: r, nonce: Date.now() });
               }}
               onOpenPlan={() => goTab("plan")}
+              onOpenInquiries={() => goTab("inquiries")}
             />
           )}
         </div>
@@ -599,6 +602,13 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
                   goTab(toTab(tab));
                 }}
               />
+            </div>
+          )}
+
+          {/* 문의 관리 — 손님 '궁금한 게 있어요' 문의 · AI 답변 · Q&A */}
+          {visitedTabs.has("inquiries") && (
+            <div className={activeTab === "inquiries" ? "" : "hidden"}>
+              <InquiriesTab companyId={companyId} />
             </div>
           )}
 

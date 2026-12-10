@@ -27,7 +27,7 @@ const STEPS: CoachStep[] = [
   {
     selectors: ['[data-coach="welcome-opt-menu"]'],
     radius: 16,
-    title: "메뉴판에서 고르기",
+    title: "메뉴에서 고르기",
     body: "사장님이 등록한 상품 사진과 금액을 보고\n손님이 직접 골라 예약할 수 있어요",
   },
   // 숨겨 둔 기능 — STORE_FAQ_ENABLED 가 true 일 때만 설명한다
@@ -35,7 +35,7 @@ const STEPS: CoachStep[] = [
     selectors: ['[data-coach="welcome-faq"]'],
     radius: 16,
     title: "궁금한 게 있어요",
-    body: "금액대별 샘플 사진, 꽃 색 지정, 오늘 예약, 배송비, 위치·주차처럼\n자주 받는 질문에 사장님이 입력해 둔 정보로 자동으로 답해요\n입력하지 않은 정보의 질문은 보이지 않아요",
+    body: "손님이 궁금한 걸 물어보면 사장님이 입력해 둔 매장 정보로 AI가 바로 답해요\n답하기 어려운 질문은 손님 연락처를 받아 사장님께 전달해요\n금액대별 샘플 사진·꽃 색 지정·예약 가능한 시간은 버튼으로 바로 알려줘요",
   }]),
 ];
 

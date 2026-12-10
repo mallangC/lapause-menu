@@ -123,5 +123,21 @@ export default {
         throw err;
       }
     }
+
+    // 매일 16:00 UTC(KST 01:00) — 손님 문의 개인정보 지우기 (답변 후 30일)
+    if (event.cron === "0 16 * * *") {
+      try {
+        const res = await fetch("https://www.flo-aide.com/api/cron/inquiry-cleanup", {
+          method: "POST",
+          headers: { "x-internal-secret": env.INTERNAL_API_SECRET },
+        });
+        const body = await res.text();
+        console.log(`[scheduled] inquiry-cleanup ${res.status}:`, body);
+        if (!res.ok) throw new Error(`inquiry-cleanup 실패 (${res.status})`);
+      } catch (err) {
+        console.error("[scheduled] inquiry-cleanup 호출 실패:", err);
+        throw err;
+      }
+    }
   },
 };

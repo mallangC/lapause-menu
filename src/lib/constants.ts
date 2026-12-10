@@ -110,7 +110,7 @@ export const PLAN_DESCRIPTIONS = {
 } as const;
 
 export const PLAN_FEATURES = [
-  { text: "전자 메뉴판 운영", highlight: false },
+  { text: "전자 메뉴 운영", highlight: false },
   { text: "나만의 가게 링크 (flo-aide.com/내가게)", highlight: false },
   { text: "맞춤 주문 & 예약 관리", highlight: false },
   { text: "링크결제 사용 가능", highlight: false },

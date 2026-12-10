@@ -33,7 +33,7 @@ const STEPS: CoachStep[] = [
     mobileRadius: 0,
     pad: 0,
     title: "링크 공유",
-    body: "손님에게 보낼 우리 매장 메뉴판 주소예요.\n사장님이 사용하는 온라인 채널에\nURL 복사해서 사용하면 \n손님 유입 경로를 '통계'에서 확인할 수 있어요",
+    body: "손님에게 보낼 우리 매장 메뉴 주소예요.\n사장님이 사용하는 온라인 채널에\nURL 복사해서 사용하면 \n손님 유입 경로를 '통계'에서 확인할 수 있어요",
   },
   {
     selectors: ['[data-coach="own-today"]'],
@@ -61,7 +61,7 @@ const STEPS: CoachStep[] = [
     pad: 0,
     onEnter: () => revealTab("products"),
     title: "상품 관리",
-    body: "메뉴판에 올릴 상품을 등록하고 관리해요.",
+    body: "메뉴에 올릴 상품을 등록하고 관리해요.",
   },
   {
     selectors: tab("stats"),
@@ -117,14 +117,14 @@ export const SETTINGS_STEPS: CoachStep[] = [
     pad: 0,
     onEnter: openSettings("menusettings"),
     title: "설정 · 메뉴 설정",
-    body: "메뉴판을 우리 매장에 맞게 구성해요.",
+    body: "메뉴를 우리 매장에 맞게 구성해요.",
   },
   {
     selectors: tab("settings"),
     pad: 0,
     onEnter: openSettings("settings"),
     title: "설정 · 디자인",
-    body: "메뉴판을 우리 매장 분위기에 맞게 꾸며요.",
+    body: "메뉴를 우리 매장 분위기에 맞게 꾸며요.",
   },
   {
     selectors: tab("myinfo"),

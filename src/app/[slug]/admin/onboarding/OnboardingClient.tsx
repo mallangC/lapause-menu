@@ -319,7 +319,7 @@ export default function OnboardingClient({ slug, companyId, companyName, logoIma
   /** 질문 앞에 붙는 한마디 — i: 이번 대화에서 몇 번째 질문인지, prev: 바로 앞에 답한 질문 */
   const leadOf = (id: Qid, i: number, prev: Qid | undefined): string | null => {
     if (i === 0) {
-      if (startAt === 0) return "안녕하세요! 몇 가지만 답하시면 메뉴판 준비가 끝나요. 모르는 건 건너뛰어도 돼요.";
+      if (startAt === 0) return "안녕하세요! 몇 가지만 답하시면 메뉴 준비가 끝나요. 모르는 건 건너뛰어도 돼요.";
       if (id === "sales") return "안녕하세요! 판매 준비를 같이 해 볼게요.";
       return "다시 오셨네요! 하던 데서 이어서 할게요.";
     }
@@ -328,7 +328,7 @@ export default function OnboardingClient({ slug, companyId, companyName, logoIma
     if (prev === "sales" && id === "lead") return "좋아요! 판매 준비를 해 볼게요.";
     if (id === "open") return "좋아요! 이제 영업시간이에요.";
     if (id === "product") return "거의 다 왔어요.";
-    if (id === "ready") return productCount > 0 ? "메뉴판이 열렸어요!" : "메뉴판 주소가 준비됐어요. 상품을 올리면 손님에게 보여요.";
+    if (id === "ready") return productCount > 0 ? "메뉴가 열렸어요!" : "메뉴 주소가 준비됐어요. 상품을 올리면 손님에게 보여요.";
     if (id === "sales" && status === "rejected")
       return `지난 판매 신청이 반려됐어요.${initial.consultRejectReason ? `\n사유: ${initial.consultRejectReason}` : ""}`;
     if (id === "golive") return "준비 끝!";
@@ -344,7 +344,7 @@ export default function OnboardingClient({ slug, companyId, companyName, logoIma
           : "손님이 차로 오면 주차할 수 있나요?";
       case "open": return "몇 시에 열고 몇 시에 닫으세요?";
       case "closed": return "쉬는 요일이 있으면 골라 주세요.";
-      case "product": return productCount > 0 ? `메뉴판에 상품이 ${productCount}개 있어요. 더 올릴까요?` : "메뉴판에 올릴 첫 상품을 등록해 볼까요?";
+      case "product": return productCount > 0 ? `메뉴에 상품이 ${productCount}개 있어요. 더 올릴까요?` : "메뉴에 올릴 첫 상품을 등록해 볼까요?";
       case "ready": return "어디에 올리실 거예요? 누르면 링크가 복사돼요.";
       case "naver":
         return initial.naverMailLastAt
@@ -354,7 +354,7 @@ export default function OnboardingClient({ slug, companyId, companyName, logoIma
         if (status === "pending") return "판매 신청은 검토 중이에요. 기다리는 동안 판매 준비를 마쳐 둘까요? 승인되면 바로 팔 수 있어요.";
         if (status === "approved") return consultEnabled ? "지금 판매 중이에요. 판매 준비 내용을 대화로 다시 볼까요?" : "판매 신청이 승인됐어요! 판매 준비를 마쳐 볼까요?";
         if (status === "rejected") return "고쳐서 다시 신청해 볼까요?";
-        return "손님이 메뉴판에서 바로 예약·결제하게 하시겠어요?";
+        return "손님이 메뉴에서 바로 예약·결제하게 하시겠어요?";
       case "contact": return "판매하려면 매장 전화번호와 주소가 꼭 있어야 해요. 알려주세요.";
       case "bizno": return "사업자등록번호를 알려주세요. 국세청에서 바로 확인해요.";
       case "bizdoc": return "사업자등록증 사진을 보내 주세요. 찍은 사진이나 PDF 모두 돼요.";
@@ -370,10 +370,10 @@ export default function OnboardingClient({ slug, companyId, companyName, logoIma
       case "notice": return "주문하는 손님께 꼭 알릴 말이 있나요? 결제 직전에 보여요.";
       case "golive":
         return status === "approved"
-          ? "지금 판매를 활성화할까요? 활성화하면 손님이 메뉴판에서 바로 주문할 수 있어요."
+          ? "지금 판매를 활성화할까요? 활성화하면 손님이 메뉴에서 바로 주문할 수 있어요."
           : "승인되면 바로 판매를 시작할까요?";
       case "done":
-        if (status === "approved" && consultEnabled) return "다 됐어요! 이제 손님이 메뉴판에서 바로 주문할 수 있어요.";
+        if (status === "approved" && consultEnabled) return "다 됐어요! 이제 손님이 메뉴에서 바로 주문할 수 있어요.";
         if (status === "pending" && autoStart) return "다 됐어요! 승인되면 판매가 바로 시작돼요. 검토 결과는 대시보드에서 볼 수 있어요.";
         if (status === "pending") return "다 됐어요! 승인되면 설정 > 판매 설정에서 판매를 활성화해 주세요.";
         return "다 됐어요! 판매는 설정 > 판매 설정에서 언제든 켤 수 있어요.";
@@ -955,7 +955,7 @@ export default function OnboardingClient({ slug, companyId, companyName, logoIma
               <>
                 <div className={card}>
                   <div className="rounded-xl bg-beige-50 border border-beige-200 px-4 py-3">
-                    <p className="text-xs text-gray-400 mb-0.5">내 메뉴판 주소</p>
+                    <p className="text-xs text-gray-400 mb-0.5">내 메뉴 주소</p>
                     <p className="text-sm text-gray-800 font-mono break-all">{menuUrl}</p>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
@@ -977,7 +977,7 @@ export default function OnboardingClient({ slug, companyId, companyName, logoIma
                     rel="noopener noreferrer"
                     className="block w-full text-center py-3 rounded-xl border border-gray-200 text-sm text-gray-700 hover:border-gray-400 transition-colors"
                   >
-                    손님 화면으로 내 메뉴판 보기 ↗
+                    손님 화면으로 내 메뉴 보기 ↗
                   </a>
                 </div>
                 {options3([[copied ? "복사했어요, 다음으로" : "다음으로", () => answer(copied ? "링크 복사했어요" : "확인했어요")]])}
@@ -1046,7 +1046,7 @@ export default function OnboardingClient({ slug, companyId, companyName, logoIma
                   </div>
                   {options3([
                     [status === "rejected" ? "다시 신청할게요" : "지금 신청할게요", () => answer(status === "rejected" ? "다시 신청할게요" : "지금 신청할게요")],
-                    ["나중에 할게요 · 메뉴판만 쓸게요", () => finish()],
+                    ["나중에 할게요 · 메뉴만 쓸게요", () => finish()],
                   ])}
                 </>
               )

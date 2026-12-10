@@ -139,6 +139,8 @@ export default async function StoreWelcomePage({ params, searchParams }: Props) 
       storePhone={raw.phone ?? null}
       // '궁금한 게 있어요' — 매장 설정으로 바로 답한다 (답할 데이터가 없는 질문은 화면에서 뺀다)
       // 숨겨 둔 기능 — STORE_FAQ_ENABLED 가 false 면 넘기지 않아 버튼이 보이지 않는다
+      // 직접 물어보기 — AI 답변 · 못 답하면 사장님에게 (/api/inquiry/*)
+      inquiry={STORE_FAQ_ENABLED}
       faq={!STORE_FAQ_ENABLED ? undefined : {
         colorPickEnabled: isTodayColorsEnabled(s as { today_colors_enabled?: boolean | null }),
         colorMinPrice: (s.color_min_price as number | undefined) ?? 0,
@@ -148,6 +150,7 @@ export default async function StoreWelcomePage({ params, searchParams }: Props) 
         closedDates: (s.closed_dates as string[]) ?? [],
         dateOverrides: (s.date_overrides as Record<string, { open: string; close: string }>) ?? {},
         minLeadTimes: (s.min_lead_times as Record<string, number>) ?? {},
+        afterHours: readAfterHours(s),
         deliveryEnabled: (s.delivery_enabled as boolean) ?? false,
         deliveryFees: (s.delivery_fees as Record<string, number | null>) ?? {},
         address: (s.address as string | null) ?? null,

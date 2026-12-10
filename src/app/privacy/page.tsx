@@ -22,7 +22,7 @@ export default function PrivacyPage() {
         <div>
           <p className="text-xs font-semibold tracking-[0.2em] text-gold-500 uppercase mb-3">Privacy Policy</p>
           <h1 className="text-2xl font-light text-gray-900 mb-2">개인정보처리방침</h1>
-          <p className="text-sm text-gray-400">최종 업데이트: 2026년 12월 1일</p>
+          <p className="text-sm text-gray-400">최종 업데이트: 2026년 12월 9일</p>
         </div>
 
         <div className="bg-white border-t border-b border-beige-200 text-sm text-gray-600 leading-relaxed">
@@ -37,6 +37,13 @@ export default function PrivacyPage() {
               <li>배송 주소 (배송 선택 시)</li>
               <li>주문 내용 (상품 유형, 예산, 수령 일시 등)</li>
               <li>참고 사진 (찾아본 사진으로 주문하는 경우 손님이 직접 보낸 사진)</li>
+            </ul>
+            <p className="pt-1">매장 메뉴의 &lsquo;궁금한 게 있어요&rsquo;에서 문의하는 경우 아래 항목을 수집합니다.</p>
+            <ul className="list-disc list-inside space-y-1 text-gray-500 pl-2">
+              <li>문의 내용</li>
+              <li>사장님에게 문의를 남기는 경우(동의 시): 이름, 휴대폰 번호</li>
+              <li>같은 사람의 과도한 질문을 막기 위한 접속 정보(IP 주소와 브라우저 정보를 알아볼 수 없게 변환한 값)</li>
+              <li>방문자 식별값(브라우저에 저장되는 무작위 값으로, 이름·연락처와 연결되지 않음) — 문의와 주문에 함께 기록</li>
             </ul>
             <p className="font-medium text-gray-800 pt-2">나. 사장님(회원)</p>
             <p>회원 가입과 매장 운영, 판매 신청 시 아래 항목을 수집합니다.</p>
@@ -68,11 +75,13 @@ export default function PrivacyPage() {
               <li>예약 확정·취소 등 주문 진행 상황 안내 (카카오 알림톡 또는 문자)</li>
               <li>배송 처리 (배송 선택 시)</li>
               <li>결제 및 정산 처리</li>
+              <li>매장 문의에 대한 답변(AI 자동 답변 포함)과 답변 도착 안내 (카카오 알림톡 또는 문자)</li>
+              <li>문의가 주문으로 이어졌는지 집계 (방문자 식별값 이용 — 사장님에게 문의 후 주문 건수·금액 안내)</li>
             </ul>
             <p className="font-medium text-gray-800 pt-2">나. 사장님(회원)</p>
             <ul className="list-disc list-inside space-y-1 text-gray-500 pl-2">
               <li>회원 가입, 본인 확인 및 로그인 (2단계 인증 인증번호 이메일 발송 포함)</li>
-              <li>매장 메뉴판·예약·주문 관리 서비스 제공</li>
+              <li>매장 메뉴·예약·주문 관리 서비스 제공</li>
               <li>판매 신청 심사(사업자 확인) 및 판매 대금 정산</li>
               <li>구독 결제·환불 처리 및 관련 안내 (이메일)</li>
               <li>새 예약 접수 등 매장 운영 알림 (카카오 알림톡 또는 문자)</li>
@@ -102,6 +111,7 @@ export default function PrivacyPage() {
               <li>소비자 불만 또는 분쟁처리에 관한 기록: 3년</li>
             </ul>
             <p className="text-gray-400 text-xs">그 외 관계 법령에 보존 의무가 없는 정보는 주문 완료 후 1년 이내 파기합니다.</p>
+            <p className="text-gray-400 text-xs">매장 문의의 이름·휴대폰 번호는 사장님이 답변한 뒤 30일(답변 없이 끝난 문의는 문의 후 30일, 답변을 기다리는 문의는 60일)이 지나면 파기합니다. 같은 때 문의·답변 내용 안의 이름·주소·연락처 등 개인을 알아볼 수 있는 부분을 가리고, 누구인지 알 수 없게 된 문의·답변 내용은 서비스 개선을 위해 보관합니다. 사장님이 다른 손님 안내용으로 저장한 질문·답변은 개인정보를 뺀 내용만 보관합니다.</p>
             <p className="text-gray-400 text-xs">네이버 예약 알림 메일로 받은 예약 정보는 다른 예약과 같은 기간 보관하며, 자동으로 처리하지 못한 메일 원문은 사장님이 확인·처리하는 데 필요한 기간 동안 보관 후 파기합니다.</p>
             <p className="text-gray-400 text-xs">사장님(회원) 정보는 회원 탈퇴 시까지 보관하며, 탈퇴 후에는 관계 법령에 따라 보관해야 하는 정보를 제외하고 지체 없이 파기합니다.</p>
           </section>
@@ -134,7 +144,7 @@ export default function PrivacyPage() {
               <p><span className="font-medium text-gray-700">수탁업체:</span> 솔라피(누리고 주식회사) · <span className="font-medium text-gray-700">위탁 업무:</span> 카카오 알림톡·문자 메시지 발송</p>
               <p><span className="font-medium text-gray-700">수탁업체:</span> Cloudflare, Inc. · <span className="font-medium text-gray-700">위탁 업무:</span> 서비스 운영(호스팅), 네이버 예약 알림 메일 수신·전달</p>
               <p><span className="font-medium text-gray-700">수탁업체:</span> Resend, Inc. · <span className="font-medium text-gray-700">위탁 업무:</span> 이메일 발송 (로그인 인증번호, 결제·환불 안내)</p>
-              <p><span className="font-medium text-gray-700">수탁업체:</span> Google LLC (Gemini API) · <span className="font-medium text-gray-700">위탁 업무:</span> 사장님이 붙여넣은 주문 내용을 예약 항목으로 정리, 손님이 보낸 참고 사진의 꽃 볼륨 확인</p>
+              <p><span className="font-medium text-gray-700">수탁업체:</span> Google LLC (Gemini API) · <span className="font-medium text-gray-700">위탁 업무:</span> 사장님이 붙여넣은 주문 내용을 예약 항목으로 정리, 손님이 보낸 참고 사진의 꽃 볼륨 확인, 손님 문의에 대한 자동 답변과 저장할 질문·답변 정리</p>
             </div>
             {/* 국외 이전 — 개인정보 보호법 제28조의8 (이전받는 자·국가·일시와 방법·항목·목적·보유 기간) */}
             <p className="font-medium text-gray-800 pt-2">개인정보의 국외 이전</p>
@@ -142,11 +152,11 @@ export default function PrivacyPage() {
             <div className="bg-beige-50 rounded-xl p-4 text-xs text-gray-500 space-y-1.5">
               <p><span className="font-medium text-gray-700">이전받는 자:</span> Google LLC (privacy@google.com)</p>
               <p><span className="font-medium text-gray-700">이전 국가:</span> 미국 등 Google 데이터센터 소재 국가</p>
-              <p><span className="font-medium text-gray-700">이전 일시·방법:</span> 사장님이 주문 자동 채우기를 쓰거나 손님이 사진 주문에 사진을 보낼 때, 암호화된 네트워크로 전송</p>
-              <p><span className="font-medium text-gray-700">이전 항목:</span> 붙여넣은 주문 내용에 들어 있는 정보(이름·연락처·주소·주문 내용 등), 손님이 보낸 참고 사진</p>
-              <p><span className="font-medium text-gray-700">이전 목적:</span> 예약 항목 정리, 참고 사진의 꽃 볼륨 확인</p>
+              <p><span className="font-medium text-gray-700">이전 일시·방법:</span> 사장님이 주문 자동 채우기를 쓰거나, 손님이 사진 주문에 사진을 보내거나 매장에 문의할 때, 암호화된 네트워크로 전송</p>
+              <p><span className="font-medium text-gray-700">이전 항목:</span> 붙여넣은 주문 내용에 들어 있는 정보(이름·연락처·주소·주문 내용 등), 손님이 보낸 참고 사진, 손님 문의 내용과 사장님 답변</p>
+              <p><span className="font-medium text-gray-700">이전 목적:</span> 예약 항목 정리, 참고 사진의 꽃 볼륨 확인, 문의 자동 답변</p>
               <p><span className="font-medium text-gray-700">보유·이용 기간:</span> 처리 즉시 결과를 돌려받으며, Google은 이 정보를 AI 학습에 쓰지 않습니다. 다만 Google이 오남용 방지를 위해 최대 55일간 보관한 뒤 삭제합니다.</p>
-              <p className="pt-1">국외 이전을 원하지 않으시면 손님은 사진을 보내지 않는 다른 주문 방식(사장님 스타일·추천·메뉴판)을, 사장님은 주문 직접 입력을 이용하시면 됩니다. 이 경우 해당 정보는 국외로 이전되지 않습니다.</p>
+              <p className="pt-1">국외 이전을 원하지 않으시면 손님은 사진을 보내지 않는 다른 주문 방식(사장님 스타일·추천·메뉴)과 전화·매장 방문 문의를, 사장님은 주문 직접 입력을 이용하시면 됩니다. 이 경우 해당 정보는 국외로 이전되지 않습니다.</p>
             </div>
           </section>
 

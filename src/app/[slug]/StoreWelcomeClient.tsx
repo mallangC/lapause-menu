@@ -1,6 +1,7 @@
 "use client";
 
 import PriceTag from "@/components/PriceTag";
+import { getVisitorId } from "@/lib/visitor";
 import { applyOptions } from "@/lib/productOptions";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -18,7 +19,7 @@ import VolumeRefs, { type VolumeRef } from "@/components/VolumeRefs";
 import ColorMinPriceHint from "@/components/ColorMinPriceHint";
 import { volumeJudgeRefs, volumeRefsForType, type SizeConfig } from "@/lib/sizeTiers";
 import { recommendProducts } from "@/lib/recommend";
-import { colorPriceAnswer, deliveryAnswer, deliveryAvailable, hasBusinessHours, placeAnswer, placeQuestion, telHref, todayPickupAnswer, type FaqKey, type StoreFaqData } from "@/lib/storeFaq";
+import { colorPriceAnswer, deliveryAnswer, deliveryAvailable, hasBusinessHours, placeAnswer, placeQuestion, telHref, pickupTimesAnswer, type FaqKey, type StoreFaqData } from "@/lib/storeFaq";
 
 interface Props {
   slug: string;
@@ -58,6 +59,9 @@ interface Props {
   returningFromPayment?: boolean;
   /** '궁금한 게 있어요' — 매장 설정으로 바로 답하는 질문 (없으면 버튼 없음) */
   faq?: StoreFaqData;
+  /** '궁금한 게 있어요'에서 직접 질문 → AI 답변 · 못 답하면 연락처 받아 사장님에게
+   *  "preview" — 미리보기: AI를 부르지 않고 어떻게 동작하는지 안내만 */
+  inquiry?: boolean | "preview";
 }
 
 /** 대화형 추천 상품 카드에 필요한 것만 */
@@ -277,7 +281,8 @@ function ChipRow({ children, align = "end", innerClassName = "gap-2" }: { childr
 type PhotoInfo = { volume: { name: string; price: number; above: boolean } | null };
 
 type Item =
-  | { id: string; from: "shop"; text: string }
+  // ai — AI가 답한 말 (아래에 'AI 답변' 책임 표시)
+  | { id: string; from: "shop"; text: string; ai?: boolean; inquiryId?: string }
   | { id: string; from: "shop"; photos: string[] }
   | { id: string; from: "shop"; summary: { label: string; value: string }[]; image?: string }
   | { id: string; from: "shop"; volume: VolumeRef[] }
@@ -301,7 +306,7 @@ const introOption = (name: string): Option => ({
   key: "intro",
 });
 
-export default function StoreWelcomeClient({ slug, companyName, logoImage, themeVars, consultEnabled, photos: basePhotos, photoProducts, photoPoolProducts = [], footer, sizeConfig, colorMinPrice = 0, photoMinPrice = 0, productTypes, products, logoNode, mobileBottomGap = 24, fromMenu = false, checkout, storePhone = null, returningFromPayment = false, faq }: Props) {
+export default function StoreWelcomeClient({ slug, companyName, logoImage, themeVars, consultEnabled, photos: basePhotos, photoProducts, photoPoolProducts = [], footer, sizeConfig, colorMinPrice = 0, photoMinPrice = 0, productTypes, products, logoNode, mobileBottomGap = 24, fromMenu = false, checkout, storePhone = null, returningFromPayment = false, faq, inquiry = false }: Props) {
   const router = useRouter();
 
   const menuHref = `/${slug}/menu`;
@@ -327,7 +332,7 @@ export default function StoreWelcomeClient({ slug, companyName, logoImage, theme
           // 맞춤주문을 꺼 둔 매장은 사진 주문도 결제 화면이 없어 메뉴판으로 안내
           {
             text: "찾아본 사진이랑 비슷하게 하고 싶어요",
-            reply: "사진으로 주문하는 방법은 곧 열릴 예정이에요!\n메뉴판에서 비슷한 분위기를 먼저 찾아봐 주세요 📷",
+            reply: "사진으로 주문하는 방법은 곧 열릴 예정이에요!\n메뉴에서 비슷한 분위기를 먼저 찾아봐 주세요 📷",
             href: menuHref,
             key: "photo" as const,
           },
@@ -605,7 +610,8 @@ export default function StoreWelcomeClient({ slug, companyName, logoImage, theme
       faqQuestions.push({ key: "todayColors", text: "오늘 무슨 색 꽃 있어요?", answer: () => [{ from: "shop", text: "오늘은 이런 색 꽃이 들어왔어요!" }, { from: "shop", colors: faq.todayColors }] });
     }
     // 오늘 픽업 — 누른 순간의 시각으로 계산
-    if (hasBusinessHours(faq)) faqQuestions.push({ key: "todayPickup", text: "오늘 예약 가능한가요?", answer: () => [{ from: "shop", text: todayPickupAnswer(faq, productTypes) }] });
+    // 예약 가능한 시간 — 기본 픽업 시간 + 영업시간 외 픽업 시간만 짧게 (다른 날짜는 주문할 때)
+    if (hasBusinessHours(faq)) faqQuestions.push({ key: "pickupTimes", text: "예약 가능한 시간 알려주세요", answer: () => [{ from: "shop", text: pickupTimesAnswer(faq) }] });
     // 배송비 — 배송 기능을 쓰는 매장만
     if (deliveryAvailable(faq)) faqQuestions.push({ key: "delivery", text: "배송 가능한가요?", answer: () => [{ from: "shop", text: deliveryAnswer(faq) }] });
     const placeQ = placeQuestion(faq);
@@ -639,6 +645,7 @@ export default function StoreWelcomeClient({ slug, companyName, logoImage, theme
   const faqPush = (parts: (ShopPart | { from: "me"; text: string })[]) => {
     const n = ++faqSeq.current;
     setFaqItems((prev) => [...prev, ...parts.map((p, k) => ({ ...p, id: `faq${n}-${k}` }) as Item)]);
+    return `faq${n}-0`;
   };
   // 손님이 누른 뒤 가게 답이 나올 때까지 — 버튼을 감춰 둔다 (눌렀다 → 버튼이 잠깐 보였다 → 사라졌다 → 다시 나오는 깜빡임 없이)
   const [faqBusy, setFaqBusy] = useState(false);
@@ -659,6 +666,7 @@ export default function StoreWelcomeClient({ slug, companyName, logoImage, theme
   };
   const askFaq = (q: (typeof faqQuestions)[number]) => {
     holdHeight();
+    pinMsgRef.current = null;
     setFaqAsked((a) => [...a, q.key]);
     faqPush([{ from: "me", text: q.text }]);
     faqReply(q.answer, 750);
@@ -671,10 +679,104 @@ export default function StoreWelcomeClient({ slug, companyName, logoImage, theme
     setFaqOpen(false);
     setFaqItems([]);
     setFaqAsked([]);
+    setContactOpen(false);
+    setLastInquiry(null);
+    pinMsgRef.current = null;
     if (colRef.current) colRef.current.style.minHeight = "";
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
-  const faqLeft = faqQuestions.filter((q) => !faqAsked.includes(q.key));
+  // 직접 물어보기가 있으면 빠른 질문은 사진·색 칩처럼 AI가 글로 못 보여주는 것만 (예약·배송·위치는 AI가 답한다)
+  const VISUAL_FAQ: FaqKey[] = ["volume", "colorPrice", "pickupTimes"];
+  const faqLeft = faqQuestions.filter((q) => !faqAsked.includes(q.key) && (!inquiry || VISUAL_FAQ.includes(q.key)));
+
+  // ── 직접 물어보기 — AI가 매장 설정·사장님 Q&A로 답할 수 있는 것만 답하고, 못 답하면 연락처를 받아 사장님에게 ──
+  const [askText, setAskText] = useState("");
+  /** 마지막 질문 (사장님에게 넘길 때) */
+  const [lastInquiry, setLastInquiry] = useState<{ id: string; needsOwner: boolean } | null>(null);
+  const [contactOpen, setContactOpen] = useState(false);
+  const [contact, setContact] = useState({ name: "", phone: "", consent: false });
+  const [contactBusy, setContactBusy] = useState(false);
+  const [contactError, setContactError] = useState<string | null>(null);
+  const [showConsent, setShowConsent] = useState(false);
+  /** 넘긴 문의 — 다시 넘기지 않게 */
+  const [forwardedIds, setForwardedIds] = useState<string[]>([]);
+  const askInquiry = async () => {
+    const q = askText.trim();
+    if (!q || faqBusy) return;
+    holdHeight();
+    setAskText("");
+    setContactOpen(false);
+    // 아래 질문 칸에서 보내면 대화가 빠른 질문 버튼 위에 붙는다 — 방금 질문이 보이게 올린다
+    // (대화 끝 기준 자동 스크롤 대신 — 아래 화면 위치 effect가 이 말풍선을 위쪽에 맞춘다)
+    pinMsgRef.current = faqPush([{ from: "me", text: q }]);
+    setFaqBusy(true);
+    setTyping(true);
+    let replies: ShopPart[] = [];
+    if (inquiry === "preview") {
+      await new Promise((r) => setTimeout(r, 700));
+      setTyping(false);
+      faqPush([{ from: "shop", text: "실제 매장에서는 사장님이 입력한 매장 정보와 저장해 둔 답변으로 AI가 바로 답해요.\n답하기 어려운 질문은 손님 연락처를 받아 사장님께 알림으로 전달해요." }]);
+      setFaqBusy(false);
+      return;
+    }
+    try {
+      const res = await fetch("/api/inquiry/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug, question: q, visitorId: getVisitorId() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        replies = [{ from: "shop", text: data.error ?? "잠시 후 다시 물어봐 주세요." }];
+      } else if (data.offTopic) {
+        replies = [{ from: "shop", text: "꽃 주문이나 매장에 관한 질문만 답변드릴 수 있어요." }];
+      } else {
+        const answers = (data.parts ?? []) as { answer: string }[];
+        // 책임 표시·'사장님께 직접 묻기'는 마지막 AI 말 아래에만
+        replies = answers.map((p, k) => ({ from: "shop" as const, text: p.answer, ai: k === answers.length - 1, inquiryId: data.needsOwner ? undefined : data.id }));
+        if (data.needsOwner) {
+          replies.push({
+            from: "shop",
+            text: answers.length > 0
+              ? "나머지는 사장님이 직접 답변드릴게요.\n연락처를 남겨 주시면 답변이 오면 알림톡으로 알려 드려요."
+              : "이 질문은 사장님이 직접 답변드릴게요.\n연락처를 남겨 주시면 답변이 오면 알림톡으로 알려 드려요.",
+          });
+        }
+        setLastInquiry({ id: data.id, needsOwner: !!data.needsOwner });
+        if (data.needsOwner) setContactOpen(true);
+      }
+    } catch {
+      replies = [{ from: "shop", text: "잠시 후 다시 물어봐 주세요." }];
+    }
+    setTyping(false);
+    faqPush(replies);
+    setFaqBusy(false);
+  };
+  const submitContact = async () => {
+    if (!lastInquiry || contactBusy) return;
+    setContactError(null);
+    if (!contact.name.trim()) { setContactError("이름을 입력해 주세요."); return; }
+    if (!/^01\d{8,9}$/.test(contact.phone.replace(/\D/g, ""))) { setContactError("휴대폰 번호를 확인해 주세요."); return; }
+    if (!contact.consent) { setContactError("개인정보 수집·이용에 동의해 주세요."); return; }
+    setContactBusy(true);
+    try {
+      const res = await fetch("/api/inquiry/forward", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: lastInquiry.id, ...contact }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setContactError(data.error ?? "잠시 후 다시 시도해 주세요."); return; }
+      holdHeight();
+      setForwardedIds((ids) => [...ids, lastInquiry.id]);
+      setContactOpen(false);
+      faqPush([{ from: "shop", text: "문의가 접수됐어요!\n사장님이 답변하면 알림톡으로 알려 드릴게요." }]);
+    } catch {
+      setContactError("잠시 후 다시 시도해 주세요.");
+    } finally {
+      setContactBusy(false);
+    }
+  };
 
   const pick = (o: Option) => {
     // '사진 보고 직접 고를게요' — 대답 없이 바로 메뉴판으로
@@ -1049,7 +1151,7 @@ export default function StoreWelcomeClient({ slug, companyName, logoImage, theme
       items.push({
         id: "rec-intro",
         from: "shop",
-        text: recs.length > 0 ? "이런 꽃은 어떠세요? 💐\n마음에 드는 걸 골라주세요." : "아직 추천해드릴 상품이 없어요 😢\n메뉴판에서 직접 둘러봐 주시겠어요?",
+        text: recs.length > 0 ? "이런 꽃은 어떠세요? 💐\n마음에 드는 걸 골라주세요." : "아직 추천해드릴 상품이 없어요 😢\n메뉴에서 직접 둘러봐 주시겠어요?",
       });
       if (recPicked && pickedRec) {
         // 고른 상품은 글로만 — 사진은 아래 요약 카드('이렇게 준비해드릴게요!')에 넣는다
@@ -1095,6 +1197,8 @@ export default function StoreWelcomeClient({ slug, companyName, logoImage, theme
   // 내 답 · 입력 중 · 다음 질문이 그 자리에 이어 붙는다. 대화 끝이 기준선(PC 위에서 2/3 · 모바일 화면 아래)을 넘을 때만 위로 올린다.
   const endRef = useRef<HTMLDivElement>(null);
   const colRef = useRef<HTMLDivElement>(null);
+  /** 직접 물어본 질문 말풍선 — 있으면 대화 끝 대신 이 말풍선이 화면 위쪽에 오게 */
+  const pinMsgRef = useRef<string | null>(null);
   const holdHeight = () => {
     const col = colRef.current;
     if (col) col.style.minHeight = `${col.offsetHeight}px`;
@@ -1103,9 +1207,15 @@ export default function StoreWelcomeClient({ slug, companyName, logoImage, theme
     const el = endRef.current;
     // 주문 방식을 고르기 전에도 '궁금한 게 있어요'를 주고받았으면 같은 규칙으로
     if ((!choice && faqItems.length === 0) || !el || inCheckout) return;
-    const line = window.innerWidth < 768 ? window.innerHeight - mobileBottomGap : window.innerHeight * (2 / 3);
-    const d = el.getBoundingClientRect().top - line;
-    if (d > 2) window.scrollTo({ top: window.scrollY + d, behavior: "smooth" });
+    const pinned = pinMsgRef.current ? document.querySelector(`[data-msg-id="${pinMsgRef.current}"]`) : null;
+    if (pinned) {
+      // 직접 물어본 질문 — 그 말풍선을 화면 위쪽(상단 띠 아래)에
+      window.scrollTo({ top: window.scrollY + pinned.getBoundingClientRect().top - 120, behavior: "smooth" });
+    } else {
+      const line = window.innerWidth < 768 ? window.innerHeight - mobileBottomGap : window.innerHeight * (2 / 3);
+      const d = el.getBoundingClientRect().top - line;
+      if (d > 2) window.scrollTo({ top: window.scrollY + d, behavior: "smooth" });
+    }
     // 다음 질문까지 붙어 붙잡아 둔 높이를 채웠으면 놓는다
     const col = colRef.current;
     if (col && col.style.minHeight && !typing) {
@@ -1186,7 +1296,7 @@ export default function StoreWelcomeClient({ slug, companyName, logoImage, theme
           )}
           <div ref={histRef} className="flex flex-col gap-1.5">
           {shownItems.map((m, i) => (
-            <div key={m.id}>
+            <div key={m.id} data-msg-id={m.id}>
             {m.from === "shop" ? (
               <div key={m.id} className={`welcome-in flex items-start gap-2.5 ${isFirstOfRun(i) && i > 0 ? "mt-4" : ""}`}>
                 {isFirstOfRun(i) ? avatar : avatarGap}
@@ -1288,9 +1398,30 @@ export default function StoreWelcomeClient({ slug, companyName, logoImage, theme
                       </dl>
                     </div>
                   ) : (
-                    <p className={`inline-block whitespace-pre-line break-keep px-4 py-2.5 rounded-2xl rounded-tl-md bg-white text-gray-800 ${bubbleText}`}>
-                      {m.text}
-                    </p>
+                    <>
+                      <p className={`inline-block whitespace-pre-line break-keep px-4 py-2.5 rounded-2xl rounded-tl-md bg-white text-gray-800 ${bubbleText}`}>
+                        {m.text}
+                      </p>
+                      {/* AI가 답한 말 — 책임 표시 */}
+                      {"ai" in m && m.ai && (
+                        <p className="mt-1 ml-1 text-[12px] text-gray-400 break-keep">
+                          AI 답변이에요
+                          {/* AI 답으로 부족하면 — 이 문의를 사장님께 (연락처 칸이 열린다) */}
+                          {m.inquiryId && !forwardedIds.includes(m.inquiryId) && (
+                            <>
+                              {" · "}
+                              <button
+                                type="button"
+                                onClick={() => { setLastInquiry({ id: m.inquiryId!, needsOwner: false }); setContactError(null); setContactOpen(true); }}
+                                className="underline underline-offset-2 text-gray-500 hover:text-gray-700"
+                              >
+                                사장님께 직접 묻기
+                              </button>
+                            </>
+                          )}
+                        </p>
+                      )}
+                    </>
                   )}
                 </div>
               </div>
@@ -1339,6 +1470,52 @@ export default function StoreWelcomeClient({ slug, companyName, logoImage, theme
           {/* 궁금한 게 있어요 — 남은 질문 버튼, 맨 아래 '이제 주문할게요' */}
           {showLanding && faqOpen && (
             <div className="flex flex-col items-end gap-2 mt-6">
+              {inquiry && contactOpen && lastInquiry && !forwardedIds.includes(lastInquiry.id) && (
+                // 사장님에게 넘기기 — 연락처 + 개인정보 동의
+                <div className="welcome-in self-stretch ml-10 rounded-2xl bg-white border border-gray-200 p-4 space-y-2.5">
+                  <p className="text-[15px] font-medium text-gray-800">사장님께 문의 남기기</p>
+                  <input
+                    value={contact.name}
+                    onChange={(e) => setContact((c) => ({ ...c, name: e.target.value.slice(0, 20) }))}
+                    placeholder="이름"
+                    className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-[16px] focus:outline-none focus:border-gold-400"
+                  />
+                  <input
+                    value={contact.phone}
+                    onChange={(e) => setContact((c) => ({ ...c, phone: e.target.value.replace(/[^\d-]/g, "").slice(0, 13) }))}
+                    placeholder="휴대폰 번호 (답변 받을 번호)"
+                    inputMode="tel"
+                    className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-[16px] focus:outline-none focus:border-gold-400"
+                  />
+                  <label className="flex items-start gap-2 text-[13px] text-gray-600 cursor-pointer">
+                    <input type="checkbox" checked={contact.consent} onChange={(e) => setContact((c) => ({ ...c, consent: e.target.checked }))} className="mt-0.5 w-4 h-4 accent-gold-500 shrink-0" />
+                    <span className="break-keep">
+                      개인정보 수집·이용에 동의해요 (필수){" "}
+                      <button type="button" onClick={(e) => { e.preventDefault(); setShowConsent((v) => !v); }} className="underline underline-offset-2 text-gray-400">
+                        {showConsent ? "접기" : "보기"}
+                      </button>
+                    </span>
+                  </label>
+                  {showConsent && (
+                    <div className="rounded-xl bg-gray-50 px-3 py-2.5 text-[12px] text-gray-500 leading-relaxed break-keep">
+                      · 수집 항목: 이름, 휴대폰 번호, 문의 내용<br />
+                      · 이용 목적: 문의 답변과 답변 도착 안내(알림톡·문자)<br />
+                      · 보관 기간: 답변 후 30일이 지나면 지워요<br />
+                      · 동의하지 않으면 문의를 남길 수 없어요. 전화나 매장 방문으로도 문의할 수 있어요.
+                    </div>
+                  )}
+                  {contactError && <p className="text-[13px] text-red-500">{contactError}</p>}
+                  <button
+                    type="button"
+                    onClick={submitContact}
+                    disabled={contactBusy}
+                    className="w-full rounded-xl bg-gold-500 text-white py-2.5 text-[15px] font-medium hover:bg-gold-600 disabled:opacity-50"
+                  >
+                    {contactBusy ? "보내는 중..." : "사장님께 보내기"}
+                  </button>
+                </div>
+              )}
+              {/* 남은 빠른 질문 — 방금 대화(연락처 칸) 아래 */}
               <div className="self-stretch pl-10 flex flex-wrap justify-end gap-2">
                 {faqLeft.map((q, i) => (
                   <button key={q.key} type="button" onClick={() => askFaq(q)} className={`whitespace-nowrap ${replyBtn}`} style={{ animationDelay: `${i * 0.04}s` }}>
@@ -1346,6 +1523,24 @@ export default function StoreWelcomeClient({ slug, companyName, logoImage, theme
                   </button>
                 ))}
               </div>
+              {inquiry && (
+                // 직접 물어보기
+                <form
+                  onSubmit={(e) => { e.preventDefault(); askInquiry(); }}
+                  className="self-stretch ml-10 flex items-center gap-2 rounded-2xl bg-white border border-gold-400/60 pl-4 pr-1.5 py-1.5"
+                >
+                  <input
+                    value={askText}
+                    onChange={(e) => setAskText(e.target.value.slice(0, 300))}
+                    placeholder="궁금한 걸 물어보세요"
+                    className="flex-1 min-w-0 bg-transparent text-[16px] focus:outline-none"
+                    enterKeyHint="send"
+                  />
+                  <button type="submit" disabled={!askText.trim()} className="shrink-0 px-3.5 py-2 rounded-xl bg-gold-500 text-white text-[14px] font-medium disabled:opacity-40">
+                    보내기
+                  </button>
+                </form>
+              )}
               <button type="button" onClick={closeFaq} className={`mt-1 whitespace-nowrap ${replyBtn} !bg-gold-500 !border-gold-500 !text-white hover:!bg-gold-600 hover:!border-gold-600`}>
                 이제 주문할게요
               </button>
@@ -1385,7 +1580,7 @@ export default function StoreWelcomeClient({ slug, companyName, logoImage, theme
                 );
               })}
               {/* 주문 전에 궁금한 것 — 답할 수 있는 질문이 남아 있을 때만 (주문 방법과 섞이지 않게 점선 테두리) */}
-              {faqLeft.length > 0 && (
+              {(faqLeft.length > 0 || inquiry) && (
                 <button
                   type="button"
                   data-coach="welcome-faq"
@@ -1793,7 +1988,7 @@ export default function StoreWelcomeClient({ slug, companyName, logoImage, theme
               ) : (
                 // 추천할 상품이 없을 때만 메뉴판으로
                 <a href={`/${slug}/menu`} className={replyBtn}>
-                  메뉴판 볼게요
+                  메뉴 볼게요
                 </a>
               )}
             </div>

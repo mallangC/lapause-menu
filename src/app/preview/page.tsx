@@ -4,7 +4,7 @@ import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "미리보기 | Flo.Aide",
-  description: "손님이 보는 메뉴판과 사장님이 쓰는 관리 화면을 미리 체험해보세요",
+  description: "손님이 보는 메뉴와 사장님이 쓰는 관리 화면을 미리 체험해보세요",
   alternates: { canonical: "/preview" },
 };
 
@@ -16,9 +16,9 @@ const PATHS = [
     tag: "Customer",
     title: "손님 화면",
     desc: "링크 하나로 상담을 하고\n맞춤 주문부터 결제까지",
-    points: ["전자 메뉴판", "맞춤 주문 추천", "장바구니 · 결제"],
+    points: ["전자 메뉴", "맞춤 주문 추천", "장바구니 · 결제"],
     img: "/preview/cover-customer.webp",
-    alt: "손님이 보는 메뉴판 화면",
+    alt: "손님이 보는 메뉴 화면",
   },
   {
     href: "/preview/owner",

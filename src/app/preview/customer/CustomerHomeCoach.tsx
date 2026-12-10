@@ -23,7 +23,7 @@ const STEPS: CoachStep[] = [
   {
     selectors: ['[data-coach="home-logo"]'],
     title: "맞춤 상담",
-    body: "메뉴판에 원하는 꽃이 없으면 로고를 눌러\n첫 화면 대화로 돌아가 사장님께 맡기기·추천받기·\n사진 주문을 고를 수 있어요. 대화로 예약·결제까지 받아요.",
+    body: "메뉴에 원하는 꽃이 없으면 로고를 눌러\n첫 화면 대화로 돌아가 사장님께 맡기기·추천받기·\n사진 주문을 고를 수 있어요. 대화로 예약·결제까지 받아요.",
   },
   {
     selectors: ['[data-coach="home-footer"]'],
@@ -54,7 +54,7 @@ export default function CustomerHomeCoach() {
     <PreviewCoach
       storageKey="preview_coach_customer_home"
       intro={{
-        title: "손님이 보는 메뉴판이에요",
+        title: "손님이 보는 메뉴예요",
         body: "사장님 매장의 손님이 보게 될 화면이에요.\n손님은 앱 설치 없이 링크 하나로 접속해요.\n주요 기능 4가지를 알려드릴게요.",
       }}
       steps={STEPS}

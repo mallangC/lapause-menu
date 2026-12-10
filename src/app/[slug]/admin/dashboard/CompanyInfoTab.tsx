@@ -144,7 +144,7 @@ export default function CompanyInfoTab({ companyId, initialName, initialLogo, sl
           </div>
           <div className="p-5 overflow-y-auto">
             <p className="text-xs text-gray-500 mb-3 leading-relaxed break-keep">
-              입력한 바로가기 버튼은 손님이 보는 <span className="font-medium text-gray-700">상담(첫 화면)</span>, <span className="font-medium text-gray-700">메뉴판</span>, 주문 확인 화면 맨 아래에 나와요. 주소를 입력하지 않은 버튼은 보이지 않아요.
+              입력한 바로가기 버튼은 손님이 보는 <span className="font-medium text-gray-700">상담(첫 화면)</span>, <span className="font-medium text-gray-700">메뉴</span>, 주문 확인 화면 맨 아래에 나와요. 주소를 입력하지 않은 버튼은 보이지 않아요.
             </p>
             <img src="/shortcut-buttons-tip.png" alt="바로가기 버튼 표시 위치 예시" className="w-full rounded-xl border border-gray-100" />
           </div>
@@ -219,7 +219,7 @@ export default function CompanyInfoTab({ companyId, initialName, initialLogo, sl
       <div className="bg-white -mx-4 md:mx-0 py-5 px-4 md:rounded-2xl md:p-6">
         <div className="max-w-md space-y-4">
           {/* 바로가기 버튼 (매장 위치 · 카카오 채널 · 인스타그램 · 유튜브) — 한 카드에 줄로 나눠 묶는다.
-              아이콘은 손님 메뉴판 푸터 버튼과 같은 색이라, 입력하면 메뉴판의 어떤 버튼이 되는지 바로 보인다 */}
+              아이콘은 손님 메뉴 푸터 버튼과 같은 색이라, 입력하면 메뉴의 어떤 버튼이 되는지 바로 보인다 */}
           <div className="space-y-3">
             <div>
               <div className="flex items-center gap-1.5">
@@ -228,7 +228,7 @@ export default function CompanyInfoTab({ companyId, initialName, initialLogo, sl
                   <InfoIcon />
                 </button>
               </div>
-              <p className="text-xs text-gray-400 mt-0.5">URL을 입력한 항목만 메뉴판 홈에 버튼으로 보여요.</p>
+              <p className="text-xs text-gray-400 mt-0.5">URL을 입력한 항목만 메뉴 홈에 버튼으로 보여요.</p>
             </div>
             <div className="border border-gray-200 rounded-xl overflow-hidden divide-y divide-gray-100">
             {/* 매장 위치 */}

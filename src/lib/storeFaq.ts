@@ -2,11 +2,12 @@
 // 매장에 답할 데이터가 없는 질문은 보여주지 않는다 (예: 배송 기능을 안 쓰면 배송비 질문 없음)
 
 import { dateKey, resolveDayHours, type BusinessHours, type DateOverrides } from "@/lib/businessHours";
-import { leadHoursFor } from "@/lib/productTypes";
+import { afterHoursSlots, type AfterHours } from "@/lib/afterHours";
+import { labeledRanges, spokenTime } from "@/lib/pickupTimes";
 
-// ⚠️ 숨겨 둔 기능 — false 인 동안 손님 채팅 상담 첫 화면에 '궁금한 게 있어요' 버튼이 보이지 않는다 (미리보기 포함)
+// false 로 바꾸면 숨겨진다 — false 인 동안 손님 채팅 상담 첫 화면에 '궁금한 게 있어요' 버튼이 보이지 않는다 (미리보기 포함)
 //    보이게 하려면 true 로 바꾼다 (사장님 대시보드에는 켜고 끄는 버튼이 없다)
-export const STORE_FAQ_ENABLED = false;
+export const STORE_FAQ_ENABLED = true;
 
 /** 답에 쓰는 매장 설정 (서버에서 한 번 모아 내려준다) */
 export interface StoreFaqData {
@@ -23,6 +24,8 @@ export interface StoreFaqData {
   dateOverrides: DateOverrides;
   /** 상품 유형별 최소 제작 시간(시간) */
   minLeadTimes: Record<string, number>;
+  /** 영업시간 외 픽업 범위 (꺼져 있으면 start 없음) */
+  afterHours: AfterHours;
   deliveryEnabled: boolean;
   deliveryFees: Record<string, number | null>;
   address: string | null;
@@ -33,7 +36,7 @@ export interface StoreFaqData {
   kakaoChannelUrl: string | null;
 }
 
-export type FaqKey = "volume" | "colorPrice" | "todayColors" | "todayPickup" | "delivery" | "place" | "contact";
+export type FaqKey = "volume" | "colorPrice" | "todayColors" | "pickupTimes" | "delivery" | "place" | "contact";
 
 /** 배송비 구간 — 저장 키와 손님에게 보일 이름 (배송비 계산 구간과 같은 순서) */
 const DELIVERY_RANGES: [string, string][] = [
@@ -53,48 +56,62 @@ export function deliveryFeeLines(fees: Record<string, number | null>): { label: 
 /** 배송 기능을 쓰고 배송비를 하나라도 정했는지 */
 export const deliveryAvailable = (f: StoreFaqData) => f.deliveryEnabled && deliveryFeeLines(f.deliveryFees).length > 0;
 
-/** 영업시간을 정해 뒀는지 (하나도 없으면 오늘 픽업 질문 없음) */
+/** 영업시간을 정해 뒀는지 (하나도 없으면 예약 가능한 시간 질문 없음) */
 export const hasBusinessHours = (f: StoreFaqData) => Object.keys(f.businessHours ?? {}).length > 0;
 
-const toMin = (hhmm: string) => {
-  const [h, m] = hhmm.split(":").map(Number);
-  return h * 60 + (m || 0);
-};
-const fmtMin = (t: number) => `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
 
 /**
- * 오늘 픽업 가능 여부 — 지금 시각(손님 휴대폰) 기준, 결제 화면의 시간 고르기와 같은 규칙
- * (영업시간 · 휴무일 · 유형별 최소 제작 시간, 30분 단위로 올림)
+ * 예약 가능한 시간 — 짧게: 기본 픽업 시간(영업시간) + 영업시간 외 픽업 시간, 다른 날짜는 주문할 때 확인
+ * 요일마다 영업시간이 다르면 오늘(쉬는 날이면 다음 영업일) 기준으로 말한다
  */
-export function todayPickupAnswer(f: StoreFaqData, types: string[], now: Date = new Date()): string {
-  const day = resolveDayHours(now, f.businessHours, f.dateOverrides);
-  if (!day || day.closed || f.closedDates.includes(dateKey(now))) {
-    return "오늘은 쉬는 날이라 예약이 어려워요 😢\n다른 날로 예약해 주세요.";
+export function pickupTimesAnswer(f: StoreFaqData, now: Date = new Date()): string {
+  // 오늘부터 7일 안에서 처음 문을 여는 날
+  let day: { open: string; close: string } | null = null;
+  let offset = 0;
+  for (; offset < 7; offset++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+    const h = resolveDayHours(d, f.businessHours, f.dateOverrides);
+    if (h && !h.closed && h.open && h.close && !f.closedDates.includes(dateKey(d))) { day = h; break; }
   }
-  const open = toMin(day.open);
-  const close = toMin(day.close);
-  const nowMin = now.getHours() * 60 + now.getMinutes();
-  if (nowMin >= close) return `오늘 영업은 ${day.close}에 끝났어요.\n내일 이후로 예약해 주세요.`;
-
-  const leads = (types.length > 0 ? types : [""]).map((t) => ({ type: t, hours: leadHoursFor(f.minLeadTimes, t) }));
-  const minLead = Math.min(...leads.map((l) => l.hours));
-  const ready = Math.max(open, Math.ceil((nowMin + minLead * 60) / 30) * 30);
-  if (ready > close) {
-    return `오늘은 제작 시간이 부족해 예약이 어려워요.\n(제작에 최소 ${minLead}시간이 걸려요)\n내일 이후로 예약해 주세요.`;
+  const tail = "다른 날짜는 주문할 때 날짜를 고르면 확인하실 수 있어요.";
+  if (!day) return `가까운 날은 예약이 어려워요.\n${tail}`;
+  // 요일마다 시간이 같으면 '오늘은' 없이
+  const open = Object.values(f.businessHours).filter((h) => h && !h.closed);
+  const same = open.every((h) => h.open === open[0]?.open && h.close === open[0]?.close);
+  const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+  const when = offset === 0 ? (same ? "" : "오늘은 ") : offset === 1 ? "오늘은 쉬는 날이고, 내일은 " : `오늘은 쉬는 날이고, ${target.getMonth() + 1}월 ${target.getDate()}일 ${WEEK[target.getDay()]}요일은 `;
+  const lines = [`${when}${spokenTime(day.open)}부터 ${spokenTime(day.close)}까지 픽업 예약이 가능해요.`];
+  const extra = f.afterHours.start ? afterHoursSlots(day, f.afterHours, null) : [];
+  if (extra.length > 0) {
+    const ranges = labeledRanges([], extra, "").map((r) => r.replace(/\(\)$/, "").replace(/^(.+) ~ (.+)$/, "$1부터 $2까지"));
+    lines.push(`영업시간 외 픽업은 ${ranges.join(", ")} 가능해요.`);
   }
-  let msg = `네, 오늘 예약 가능해요!\n지금 주문하시면 ${fmtMin(ready)}부터 찾아가실 수 있어요.\n(오늘 영업 ${day.open}~${day.close})`;
-  // 유형마다 제작 시간이 다르면 함께 알려준다
-  if (types.length > 1 && new Set(leads.map((l) => l.hours)).size > 1) {
-    msg += `\n\n상품별 제작 시간\n${leads.map((l) => `· ${l.type} ${l.hours}시간`).join("\n")}`;
-  }
-  return msg;
+  lines.push(tail);
+  return lines.join("\n");
 }
 
-/** 꽃 색 지정 — 얼마부터 가능한지 */
+/**
+ * 꽃 색 지정 문장 — 주문 화면 colorPickMode와 같은 규칙 (문의 AI 매장 정보와 첫 화면 버튼이 같이 쓴다)
+ * · near: 받는 날이 N일보다 가까울 때 (오늘 꽃 색 안에서만 · 안 알려줬으면 색 선택 없음)
+ * · far: N일 이상 남았을 때 (원하는 색감으로)
+ * · general: 날짜를 말하지 않았을 때 (둘 다 한 번에)
+ */
+export function colorRuleText(o: { leadDays: number; minPrice: number; todayColors: string[] }): { near: string | null; far: string; general: string } {
+  const price = o.minPrice > 0 ? `${o.minPrice.toLocaleString("ko-KR")}원 이상 ` : "";
+  const far = `${price}주문하시면 원하시는 색감으로 준비해 드려요.`;
+  if (o.leadDays <= 0) return { near: null, far, general: far };
+  const near = o.todayColors.length > 0
+    ? `오늘 매장에 있는 꽃 색은 ${o.todayColors.join(", ")}이에요. ${price}주문하시면 이 색 중에서 고르실 수 있어요.`
+    : COLOR_NOT_PICKABLE;
+  const general = `받으실 날 ${o.leadDays}일 전까지 ${price}주문하시면 원하시는 색감으로 준비해 드려요. ${o.todayColors.length > 0 ? "그보다 가까운 날은 그날 매장에 있는 꽃 색 안에서 고르실 수 있어요." : "그보다 가까운 날은 매장에 준비된 꽃으로 예쁘게 만들어 드려요."}`;
+  return { near, far, general };
+}
+export const COLOR_NOT_PICKABLE = "색은 고르실 수 없고, 매장에 준비된 꽃으로 예쁘게 만들어 드려요.";
+
+/** 꽃 색 지정 버튼 답 — 문의 AI가 날짜 없이 물었을 때 하는 답과 같다 */
 export function colorPriceAnswer(f: StoreFaqData): string {
-  return f.colorMinPrice > 0
-    ? `네, ${f.colorMinPrice.toLocaleString("ko-KR")}원부터\n원하는 꽃 색을 지정할 수 있어요.`
-    : "네, 금액과 상관없이\n원하는 꽃 색을 지정할 수 있어요.";
+  return colorRuleText({ leadDays: f.colorLeadDays, minPrice: f.colorMinPrice, todayColors: f.todayColors }).general + "\n색은 주문 마지막 화면에서 고르시면 돼요.";
 }
 
 /** 배송비 안내 */

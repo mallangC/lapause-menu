@@ -22,6 +22,16 @@ const TEMPLATES = {
   SALES_APPLY_RESULT: "KA01TP261115063704558CL1eqMa9TUi",
   /** 사장님 → 놓친 미확인 예약 재확인 (수령 전날 밤 10시, 매장마다 1통) (#{매장명} #{건수} #{LINK} · 버튼: flo-aide.com/#{LINK}/admin) */
   UNCONFIRMED_REMINDER_OWNER: "KA01TP261123105452217Tg0QrngNq3s",
+  /**
+   * 사장님 → 손님 문의가 넘어왔을 때 (#{매장명} #{손님이름} #{문의내용} #{LINK} · 버튼: 문의 확인하기 flo-aide.com/#{LINK})
+   * 검수 통과 후 ID를 넣으면 알림톡으로, 비어 있으면 문자로 보낸다.
+   */
+  INQUIRY_OWNER: "KA01TP261208093136906MCRgSxjhKw8",
+  /**
+   * 손님 → 사장님이 문의에 답했을 때 (#{매장명} #{LINK} · 버튼: 답변 보기 flo-aide.com/#{LINK})
+   * 검수 통과 후 ID를 넣으면 알림톡으로, 비어 있으면 문자로 보낸다.
+   */
+  INQUIRY_ANSWER_CUSTOMER: "KA01TP2612080935513557NQtsRB294l",
 };
 
 type AlimtalkButton = {
@@ -306,8 +316,8 @@ export async function sendSalesApplyResult({
 }) {
   const guide = approved
     ? autoStarted
-      ? "판매가 시작되었습니다. 이제 손님이 메뉴판에서 바로 주문·결제할 수 있습니다."
-      : "판매 설정에서 판매를 켜시면 손님이 메뉴판에서 바로 주문·결제할 수 있습니다."
+      ? "판매가 시작되었습니다. 이제 손님이 메뉴에서 바로 주문·결제할 수 있습니다."
+      : "판매 설정에서 판매를 켜시면 손님이 메뉴에서 바로 주문·결제할 수 있습니다."
     : `(${(reason ?? "").trim()}) 내용을 고쳐 다시 신청해 주세요.`;
   return sendAlimtalk({
     to,
@@ -332,4 +342,40 @@ export async function sendUnconfirmedReminderOwner({ to, companyName, count, slu
       "#{LINK}": slug,
     },
   });
+}
+
+/** 문자(LMS) — 알림톡 템플릿이 아직 없을 때 대신 */
+async function sendText(to: string, text: string) {
+  const client = new SolapiMessageService(process.env.SOLAPI_API_KEY!, process.env.SOLAPI_API_SECRET!);
+  return client.sendOne({ to, from: process.env.SOLAPI_SENDER_PHONE!, text });
+}
+
+/** 사장님 → 손님 문의가 넘어왔어요 */
+export async function sendInquiryOwner({ to, companyName, customerName, question, slug }: {
+  to: string; companyName: string; customerName: string; question: string; slug: string;
+}) {
+  const link = `${slug}/admin/dashboard?tab=inquiries`;
+  if (TEMPLATES.INQUIRY_OWNER) {
+    return sendAlimtalk({
+      to,
+      templateId: TEMPLATES.INQUIRY_OWNER,
+      variables: { "#{매장명}": companyName, "#{손님이름}": customerName, "#{문의내용}": question, "#{LINK}": link },
+    });
+  }
+  return sendText(to, `[Flo.Aide] ${companyName} 새 문의\n${customerName}님: ${question}\n\n답변하기 https://www.flo-aide.com/${link}`);
+}
+
+/** 손님 → 사장님이 문의에 답했어요 (답변 보기 링크) */
+export async function sendInquiryAnswerCustomer({ to, companyName, slug, token }: {
+  to: string; companyName: string; slug: string; token: string;
+}) {
+  const link = `${slug}/inquiry/${token}`;
+  if (TEMPLATES.INQUIRY_ANSWER_CUSTOMER) {
+    return sendAlimtalk({
+      to,
+      templateId: TEMPLATES.INQUIRY_ANSWER_CUSTOMER,
+      variables: { "#{매장명}": companyName, "#{LINK}": link },
+    });
+  }
+  return sendText(to, `[${companyName}] 문의하신 내용에 답변이 도착했어요.\n\n답변 보기 https://www.flo-aide.com/${link}`);
 }

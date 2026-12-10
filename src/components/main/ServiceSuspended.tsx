@@ -14,7 +14,7 @@ export default function ServiceSuspended({ companyName }: { companyName: string 
         {companyName}
       </p>
       <h1 className="text-xl font-semibold text-[#2c2416] mb-3">
-        현재 메뉴판 운영이 중단되었습니다
+        현재 메뉴 운영이 중단되었습니다
       </h1>
       <p className="text-sm text-[#9a8470] leading-relaxed">
         일시적으로 서비스를 이용할 수 없습니다.<br />

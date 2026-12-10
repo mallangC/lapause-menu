@@ -16,8 +16,8 @@ export const ORDER_PATH_LABEL: Record<OrderPath, string> = {
 
 /** 주문 경로 한 줄 설명 — 통계 탭·예약 상세의 (i) 말풍선 */
 export const ORDER_PATH_DESC: Record<OrderPath, string> = {
-  cart: "메뉴판에서 장바구니에 담아 결제",
-  product_detail: "메뉴판에서 상품을 눌러 장바구니 없이 바로 예약",
+  cart: "메뉴에서 장바구니에 담아 결제",
+  product_detail: "메뉴에서 상품을 눌러 장바구니 없이 바로 예약",
   recommend: "첫 화면 대화에서 추천받은 상품을 골라 주문",
   owner_style: "첫 화면 대화에서 상품 없이 예산만 정해 사장님께 맡긴 주문",
   photo_request: "손님이 찾아본 사진을 보내 비슷하게 요청한 주문",

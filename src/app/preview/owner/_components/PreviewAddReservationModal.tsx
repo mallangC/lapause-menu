@@ -375,14 +375,12 @@ export default function PreviewAddReservationModal({
     const missing: string[] = [];
     if (!channel) missing.push("채널");
     if (!ordererName) missing.push("예약자 이름");
-    if (!ordererPhone) missing.push("전화번호");
     if (!selectedDate) missing.push("예약 일시");
     if (items.some((item) => !item.type)) missing.push("상품 유형");
     if (missing.length > 0) {
       setFieldErrors(missing);
       let target: HTMLElement | null = null;
       if (!ordererName) target = nameFieldRef.current;
-      else if (!ordererPhone) target = phoneFieldRef.current;
       else if (!channel) target = channelFieldRef.current;
       else if (items.some((item) => !item.type)) target = itemTypeFieldRefs.current[items.findIndex((item) => !item.type)] ?? null;
       else if (!selectedDate) target = dateFieldRef.current;
@@ -626,14 +624,15 @@ export default function PreviewAddReservationModal({
               />
             </div>
             <div ref={phoneFieldRef}>
-              <label className={fieldErrors.includes("전화번호") ? "block text-xs text-red-500 mb-1" : fieldLabelCls}>연락처 <span className="text-red-500">*</span></label>
+              <label className={fieldLabelCls}>연락처 <span className="text-gray-400">(선택)</span></label>
               <input
-                className={fieldErrors.includes("전화번호") ? `${inputCls} border-red-400 focus:border-red-500` : inputCls}
+                className={inputCls}
                 type="tel"
                 value={ordererPhone}
-                onChange={(e) => { setOrdererPhone(formatPhone(e.target.value)); clearFieldError("전화번호"); }}
+                onChange={(e) => setOrdererPhone(formatPhone(e.target.value))}
                 placeholder="010-1234-5678"
               />
+              {!ordererPhone && <p className="mt-1 text-[11px] text-gray-400">연락처가 없으면 손님에게 알림톡이 가지 않아요.</p>}
             </div>
             <div ref={channelFieldRef}>
               <label className={fieldErrors.includes("채널") ? "block text-xs text-red-500 mb-1" : fieldLabelCls}>채널 <span className="text-red-500">*</span></label>

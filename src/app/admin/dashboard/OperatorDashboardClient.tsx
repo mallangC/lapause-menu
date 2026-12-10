@@ -83,14 +83,28 @@ const ORDER_TYPE_COLORS: Record<string, string> = {
 };
 const PIE_COLORS = ["#c9a96e", "#60a5fa", "#34d399", "#a87c4a"];
 
+const OP_TABS = ["overview", "stores", "billing", "promoCodes", "settlements", "verification", "reservationLogs", "consultAnalytics", "myinfo"] as const;
+type OpTab = (typeof OP_TABS)[number];
+const toOpTab = (t: string | null): OpTab => ((OP_TABS as readonly string[]).includes(t ?? "") ? (t as OpTab) : "overview");
+
 export default function OperatorDashboardClient({ companies, reservations, products, billingLogs, reservationLogs, me }: Props) {
-  const [activeTab, setActiveTab] = useState<"overview" | "stores" | "billing" | "promoCodes" | "settlements" | "verification" | "reservationLogs" | "consultAnalytics" | "myinfo">("overview");
-  // 주소의 ?tab= 으로 열기 (휴대폰 알림을 누르면 검증 관리로 바로)
+  const [activeTab, setActiveTab] = useState<OpTab>("overview");
+  // 주소의 ?tab= 으로 열기 (새로고침해도 그 탭, 휴대폰 알림을 누르면 검증 관리로 바로)
   useEffect(() => {
-    const t = new URLSearchParams(window.location.search).get("tab");
-    const tabs = ["overview", "stores", "billing", "promoCodes", "settlements", "verification", "reservationLogs", "consultAnalytics", "myinfo"] as const;
-    if (t && (tabs as readonly string[]).includes(t)) setActiveTab(t as (typeof tabs)[number]);
+    setActiveTab(toOpTab(new URLSearchParams(window.location.search).get("tab")));
+    // 뒤로가기·앞으로가기 — 주소의 탭으로 화면을 맞춘다
+    const onPop = () => setActiveTab(toOpTab(new URLSearchParams(window.location.search).get("tab")));
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
   }, []);
+  // 탭 이동을 주소(?tab=)와 방문 기록에 남긴다 — 서버 데이터를 다시 받지 않게 history API만 쓴다 (사장님 대시보드와 같게)
+  const goTab = (tab: OpTab) => {
+    setActiveTab(tab);
+    const url = new URL(window.location.href);
+    if (tab === "overview") url.searchParams.delete("tab");
+    else url.searchParams.set("tab", tab);
+    if (url.href !== window.location.href) window.history.pushState(null, "", url);
+  };
   // 모바일 탭 줄 — 고른 탭(알림 종에서 검증 관리로 넘어온 경우 등)이 화면 밖이면 보이게 민다
   const tabRowRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -371,10 +385,10 @@ export default function OperatorDashboardClient({ companies, reservations, produ
           </div>
           {/* 알림 · 내 정보 (로그아웃은 내 정보 안에) */}
           <div className="flex items-center gap-1.5">
-            <OperatorBell pending={pendingApplies} onOpen={() => setActiveTab("verification")} alerts={opsAlerts} onResolve={resolveAlert} />
+            <OperatorBell pending={pendingApplies} onOpen={() => goTab("verification")} alerts={opsAlerts} onResolve={resolveAlert} />
             <button
               type="button"
-              onClick={() => setActiveTab("myinfo")}
+              onClick={() => goTab("myinfo")}
               aria-label="내 정보"
               title="내 정보"
               className={`p-1 rounded-full transition-colors ${activeTab === "myinfo" ? "text-gray-900 bg-gray-100" : "text-gray-500 hover:text-gray-800 hover:bg-gray-100"}`}
@@ -390,7 +404,7 @@ export default function OperatorDashboardClient({ companies, reservations, produ
       {/* 탭 — 모바일은 헤더 아래에 붙어 좌우로 밀어서 고른다 (사장님 대시보드와 같게), PC는 본문 위 한 줄 */}
       <nav className="bg-white md:bg-transparent border-b border-gray-200 md:border-b-0 sticky top-[57px] md:static z-[9]">
         <div className="max-w-6xl mx-auto md:px-6 md:pt-8">
-          <div ref={tabRowRef} className="flex overflow-x-auto no-scrollbar px-2 md:px-0 md:border-b md:border-gray-200">
+          <div ref={tabRowRef} className="flex overflow-x-auto overflow-y-hidden overscroll-x-contain no-scrollbar px-2 md:px-0 md:border-b md:border-gray-200">
             {([
               { key: "overview", label: "현황" },
               { key: "stores", label: "매장 관리" },
@@ -404,7 +418,7 @@ export default function OperatorDashboardClient({ companies, reservations, produ
               <button
                 key={tab.key}
                 data-tab={tab.key}
-                onClick={() => setActiveTab(tab.key)}
+                onClick={() => goTab(tab.key)}
                 className={`shrink-0 whitespace-nowrap px-3.5 md:px-4 py-3 md:py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px ${
                   activeTab === tab.key
                     ? "border-gray-900 text-gray-900"

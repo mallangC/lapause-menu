@@ -43,7 +43,7 @@ export default function ProductDetailCoach() {
       storageKey="preview_coach_customer_detail"
       intro={{
         title: "상품 상세 화면이에요",
-        body: "손님이 메뉴판에서 상품을 누르면 보는 화면이에요.\n주요 기능 3가지를 알려드릴게요.",
+        body: "손님이 메뉴에서 상품을 누르면 보는 화면이에요.\n주요 기능 3가지를 알려드릴게요.",
       }}
       steps={STEPS}
       outro={{

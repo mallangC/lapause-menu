@@ -260,7 +260,7 @@ export default function MenuSettingsTab({ companyId, initialHiddenProductTypes, 
       <button
         type="button"
         onClick={onToggle}
-        title={title ?? (hidden ? "누르면 메뉴판에 다시 보여요" : "누르면 메뉴판에서 숨겨요")}
+        title={title ?? (hidden ? "누르면 메뉴에 다시 보여요" : "누르면 메뉴에서 숨겨요")}
         className={`w-full py-2 pl-7 pr-7 rounded-lg border text-sm text-center truncate transition-colors ${
           hidden ? "border-red-300 bg-red-50 text-red-500 font-medium" : "border-gray-200 text-gray-700 hover:border-gray-300"
         }`}
@@ -313,7 +313,7 @@ export default function MenuSettingsTab({ companyId, initialHiddenProductTypes, 
     <div className="space-y-4">
       <div>
         <h2 className="text-xl font-medium text-gray-900 mb-1">메뉴 설정</h2>
-        <p className="text-xs text-gray-400 break-keep">상품 유형은 누르면 메뉴판에서 숨김 · 시즌은 누르면 숨김·예약 마감 설정 · 왼쪽 ⠿를 끌어서 순서 변경</p>
+        <p className="text-xs text-gray-400 break-keep">상품 유형은 누르면 메뉴에서 숨김 · 시즌은 누르면 숨김·예약 마감 설정 · 왼쪽 ⠿를 끌어서 순서 변경</p>
       </div>
       <div className="bg-white -mx-4 md:mx-0 py-5 px-4 md:rounded-2xl md:p-6">
         <div className="space-y-8">

@@ -10,6 +10,7 @@ import type { CompanySettings } from "./companySettings";
 // 위쪽 알림 종 (헤더 오른쪽) — 어느 탭에서든 보인다
 // · 확인하지 않은 네이버 예약 (메일로 자동으로 들어온 새 예약·취소)
 // · 읽지 못한 네이버 메일 (자동으로 처리하지 못한 메일)
+// · 답변 기다리는 문의 (손님이 연락처를 남긴 문의 — 답하면 빠진다)
 // · Flo.Aide 소식 (운영자가 이용 기간 연장 · 할인 적용 · Free 플랜 전환을 했을 때 — owner_notices)
 // 목록을 밀지 않고 눌러서 본다 — 휴대폰도 종에서 펼쳐지는 창
 
@@ -21,6 +22,7 @@ export default function NaverBell({
   onOpenReservation,
   inbox = true,
   onOpenPlan,
+  onOpenInquiries,
 }: {
   companyId: string;
   settings: CompanySettings;
@@ -33,6 +35,8 @@ export default function NaverBell({
   inbox?: boolean;
   /** Flo.Aide 소식을 누르면 — 요금제 탭으로 */
   onOpenPlan?: () => void;
+  /** 답변 기다리는 문의를 누르면 — 문의 관리 탭으로 */
+  onOpenInquiries?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
@@ -55,6 +59,21 @@ export default function NaverBell({
       .then(({ data }) => { if (data) setNotices(data as Notice[]); });
   }, [companyId, inbox]);
   const unreadNotices = notices.filter((n) => !n.read_at);
+  // 답변 기다리는 문의 — 종을 열 때마다 다시 불러온다 (문의 관리에서 답하면 빠지게)
+  type WaitingInquiry = { id: string; question: string | null; customer_name: string | null; forwarded_at: string | null };
+  const [waitingInquiries, setWaitingInquiries] = useState<WaitingInquiry[]>([]);
+  const loadInquiries = () => {
+    if (!inbox) return;
+    createClient()
+      .from("store_inquiries")
+      .select("id, question, customer_name, forwarded_at")
+      .eq("company_id", companyId)
+      .eq("status", "forwarded")
+      .order("forwarded_at", { ascending: false })
+      .limit(20)
+      .then(({ data }) => { if (data) setWaitingInquiries(data as WaitingInquiry[]); });
+  };
+  useEffect(loadInquiries, [companyId, inbox]); // eslint-disable-line react-hooks/exhaustive-deps
   const markNoticesRead = () => {
     // 이번에 열 때 새로 온 소식이 없으면 '새 소식' 표시도 지운다
     if (unreadNotices.length === 0) { setFreshIds(new Set()); return; }
@@ -66,7 +85,7 @@ export default function NaverBell({
       if (error) console.error("[NaverBell] 소식 읽음 저장 실패:", error.message);
     });
   };
-  const count = unchecked.length + inboxCount + unreadNotices.length;
+  const count = unchecked.length + inboxCount + unreadNotices.length + waitingInquiries.length;
   // 창 위치 — 종 바로 아래, 화면 안에 들어오게
   const [pos, setPos] = useState<{ top: number; right: number; width: number; originX: number } | null>(null);
 
@@ -81,6 +100,7 @@ export default function NaverBell({
     setPos({ top: r.bottom + 2, right, width, originX: r.left + r.width / 2 - left });
     setOpen(true);
     markNoticesRead();
+    loadInquiries();
   };
 
   // 창은 화면에 고정된 위치라 — 페이지가 스크롤되거나 화면 크기가 바뀌면 닫는다 (종과 떨어지지 않게)
@@ -149,6 +169,37 @@ export default function NaverBell({
                     </li>
                   ))}
                 </ul>
+              </div>
+            )}
+            {/* 답변 기다리는 문의 — 누르면 문의 관리 탭 */}
+            {waitingInquiries.length > 0 && (
+              <div className="border-b border-gray-100">
+                <p className="px-4 pb-1 text-[11px] font-semibold text-red-500">답변 기다리는 문의 {waitingInquiries.length}건</p>
+                <ul>
+                  {waitingInquiries.slice(0, 3).map((q) => (
+                    <li key={q.id}>
+                      <button
+                        type="button"
+                        onClick={() => { setOpen(false); onOpenInquiries?.(); }}
+                        className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left text-sm hover:bg-gray-50"
+                      >
+                        <span className="w-11 shrink-0 text-[11px] font-semibold text-red-600">새 문의</span>
+                        <span className="flex-1 min-w-0">
+                          <span className="block truncate text-gray-800">{q.question}</span>
+                          <span className="block text-xs text-gray-400 truncate">
+                            {q.customer_name}
+                            {q.forwarded_at && ` · ${new Date(q.forwarded_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })}`}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {waitingInquiries.length > 3 && (
+                  <button type="button" onClick={() => { setOpen(false); onOpenInquiries?.(); }} className="w-full px-4 pb-2.5 text-left text-xs text-gray-500 hover:text-gray-700">
+                    문의 {waitingInquiries.length - 3}건 더 보기 →
+                  </button>
+                )}
               </div>
             )}
             <div className="flex items-center justify-between gap-3 px-4 pb-2 border-b border-gray-100">
