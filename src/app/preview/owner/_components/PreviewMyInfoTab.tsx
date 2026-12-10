@@ -277,7 +277,7 @@ export default function PreviewMyInfoTab({ onNotice }: Props) {
             <div className="flex items-center justify-between gap-3 py-3">
               <div className="min-w-0">
                 <p className="text-sm text-gray-800">이 휴대폰으로 알림 받기 <span className="text-xs text-gold-600">무료</span></p>
-                <p className="text-xs text-gray-400 mt-0.5 break-keep">새 예약이 접수되면 이 휴대폰으로 바로 알려 드려요.</p>
+                <p className="text-xs text-gray-400 mt-0.5 break-keep">새 예약 접수, 링크결제 완료, 손님 문의가 있으면 이 휴대폰으로 바로 알려 드려요.</p>
               </div>
               <button
                 type="button"

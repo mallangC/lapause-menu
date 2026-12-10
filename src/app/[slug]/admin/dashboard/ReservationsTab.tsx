@@ -157,7 +157,7 @@ const itemLabel = (item?: { name?: string; type?: string; quantity?: number }, f
 
 export default function ReservationsTab({ companyId, allReservations, setAllReservations, loading, onRefresh, onMonthChange, settings, initialStatusFilter, onClearStatusFilter, onCheckNaver, openRequest, onOpenRequestDone }: Props) {
   // 예약을 열어 보면 '확인 필요'를 끈다
-  const openedCheck = (r: Reservation) => { if (r.naver_unchecked) onCheckNaver?.(r.id); };
+  const openedCheck = (r: Reservation) => { if (r.naver_unchecked || r.pay_unchecked) onCheckNaver?.(r.id); };
   // 알림에서 고른 예약 — 그 달로 옮겨 불러온 뒤 상세를 연다
   const [pendingOpenId, setPendingOpenId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
@@ -1018,7 +1018,7 @@ export default function ReservationsTab({ companyId, allReservations, setAllRese
                     <div className="flex items-center justify-between">
                       <span className={`text-sm font-semibold ${isCancelled ? "text-gray-400" : "text-gray-900"}`}>
                         {/* 확인하지 않은 네이버 예약·취소 — 이름 앞 빨간 점 */}
-                        {r.naver_unchecked && <span title={r.status === "취소" ? "확인하지 않은 네이버 취소" : "확인하지 않은 네이버 예약"} aria-label="확인하지 않은 네이버 예약" className="inline-block w-2 h-2 rounded-full bg-red-500 mr-1.5 align-middle shrink-0" />}
+                        {(r.naver_unchecked || r.pay_unchecked) && <span title={r.naver_unchecked ? (r.status === "취소" ? "확인하지 않은 네이버 취소" : "확인하지 않은 네이버 예약") : "확인하지 않은 링크결제 완료"} aria-label={r.naver_unchecked ? "확인하지 않은 네이버 예약" : "확인하지 않은 링크결제 완료"} className="inline-block w-2 h-2 rounded-full bg-red-500 mr-1.5 align-middle shrink-0" />}
                         {/* 어디서 주문했는지 — 채널 로고 */}
                         <ChannelLogo channel={r.channel} muted={r.status === "취소"} className="mr-1.5" />
                         {r.orderer_name}
@@ -1111,7 +1111,7 @@ export default function ReservationsTab({ companyId, allReservations, setAllRese
                         </td>
                         <td className="py-3 pr-3 whitespace-nowrap text-center">
                           {/* 확인하지 않은 네이버 예약·취소 — 이름 앞 빨간 점 */}
-                          {r.naver_unchecked && <span title={r.status === "취소" ? "확인하지 않은 네이버 취소" : "확인하지 않은 네이버 예약"} aria-label="확인하지 않은 네이버 예약" className="inline-block w-2 h-2 rounded-full bg-red-500 mr-1.5 align-middle" />}
+                          {(r.naver_unchecked || r.pay_unchecked) && <span title={r.naver_unchecked ? (r.status === "취소" ? "확인하지 않은 네이버 취소" : "확인하지 않은 네이버 예약") : "확인하지 않은 링크결제 완료"} aria-label={r.naver_unchecked ? "확인하지 않은 네이버 예약" : "확인하지 않은 링크결제 완료"} className="inline-block w-2 h-2 rounded-full bg-red-500 mr-1.5 align-middle" />}
                           {/* 어디서 주문했는지 — 채널 로고 */}
                           <ChannelLogo channel={r.channel} muted={r.status === "취소"} className="mr-1.5" />
                           {r.customer_profile_id ? (

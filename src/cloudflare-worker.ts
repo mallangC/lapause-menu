@@ -24,6 +24,18 @@ interface ForwardableEmailMessage {
   readonly rawSize: number;
 }
 
+type NextFetch = { fetch: (r: Request, e: unknown, c: unknown) => Promise<Response> };
+
+/** 크론 → 앱(/api/cron/…) 호출 — 인터넷을 거치지 않고 같은 워커 안에서 바로 부른다
+ *  (워커에서 자기 도메인 www.flo-aide.com 을 fetch하면 연결이 막혀 522가 날 수 있다 — 네이버 메일과 같은 문제) */
+function callApp(path: string, env: Env, ctx: unknown): Promise<Response> {
+  const req = new Request(`https://www.flo-aide.com${path}`, {
+    method: "POST",
+    headers: { "x-internal-secret": env.INTERNAL_API_SECRET },
+  });
+  return (nextWorker as NextFetch).fetch(req, env, ctx);
+}
+
 export default {
   ...nextWorker,
 
@@ -46,21 +58,18 @@ export default {
           html: mail.html ?? "",
         }),
       });
-      const res: Response = await (nextWorker as { fetch: (r: Request, e: unknown, c: unknown) => Promise<Response> }).fetch(req, env, ctx);
+      const res: Response = await (nextWorker as NextFetch).fetch(req, env, ctx);
       console.log(`[email] ${message.to} ← ${message.from} · ${res.status}:`, await res.text());
     } catch (err) {
       console.error("[email] 네이버 메일 처리 실패:", err);
     }
   },
 
-  async scheduled(event: ScheduledEvent, env: Env, _ctx: unknown) {
+  async scheduled(event: ScheduledEvent, env: Env, ctx: unknown) {
     // 1분마다 — 휴대폰 알림이 간 사장님에게 10분 미뤄 둔 알림톡 중 때가 된 것 보내기 (그 사이 확인한 예약은 건너뜀)
     if (event.cron === "* * * * *") {
       try {
-        const res = await fetch("https://www.flo-aide.com/api/cron/delayed-owner-alimtalk", {
-          method: "POST",
-          headers: { "x-internal-secret": env.INTERNAL_API_SECRET },
-        });
+        const res = await callApp("/api/cron/delayed-owner-alimtalk", env, ctx);
         if (!res.ok) throw new Error(`delayed-owner-alimtalk 실패 (${res.status}): ${await res.text()}`);
       } catch (err) {
         console.error("[scheduled] delayed-owner-alimtalk 호출 실패:", err);
@@ -94,10 +103,7 @@ export default {
     // 매일 13:00 UTC(KST 22:00) — 내일 받을 손님 주문 중 아직 미확인인 예약이 있는 매장에 사장님 재확인 알림톡
     if (event.cron === "0 13 * * *") {
       try {
-        const res = await fetch("https://www.flo-aide.com/api/cron/unconfirmed-reminder", {
-          method: "POST",
-          headers: { "x-internal-secret": env.INTERNAL_API_SECRET },
-        });
+        const res = await callApp("/api/cron/unconfirmed-reminder", env, ctx);
         const body = await res.text();
         console.log(`[scheduled] unconfirmed-reminder ${res.status}:`, body);
         if (!res.ok) throw new Error(`unconfirmed-reminder 실패 (${res.status})`);
@@ -110,10 +116,7 @@ export default {
     // 매일 16:00 UTC(KST 01:00) — 수령일이 지난 미확인 손님 주문 자동 취소·환불 + 예약일이 지난 준비중·제작완료 예약 자동 완료 처리
     if (event.cron === "0 16 * * *") {
       try {
-        const res = await fetch("https://www.flo-aide.com/api/cron/auto-complete-reservations", {
-          method: "POST",
-          headers: { "x-internal-secret": env.INTERNAL_API_SECRET },
-        });
+        const res = await callApp("/api/cron/auto-complete-reservations", env, ctx);
         const body = await res.text();
         console.log(`[scheduled] auto-complete-reservations ${res.status}:`, body);
         // 실패를 크론 결과(Past Cron Events)에도 표시되게 한다
@@ -127,10 +130,7 @@ export default {
     // 매일 16:00 UTC(KST 01:00) — 손님 문의 개인정보 지우기 (답변 후 30일)
     if (event.cron === "0 16 * * *") {
       try {
-        const res = await fetch("https://www.flo-aide.com/api/cron/inquiry-cleanup", {
-          method: "POST",
-          headers: { "x-internal-secret": env.INTERNAL_API_SECRET },
-        });
+        const res = await callApp("/api/cron/inquiry-cleanup", env, ctx);
         const body = await res.text();
         console.log(`[scheduled] inquiry-cleanup ${res.status}:`, body);
         if (!res.ok) throw new Error(`inquiry-cleanup 실패 (${res.status})`);

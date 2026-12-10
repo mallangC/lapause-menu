@@ -115,6 +115,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // 알림 종에 '링크결제 완료 · 확인 필요'로 띄운다 — 사장님이 확인하면 아래 10분 미룬 알림톡은 보내지 않는다
+    // (결제 저장과 따로 — 이 표시가 실패해도 결제는 그대로)
+    if (!isDemoCompany) {
+      const { error: markError } = await adminClient.from("reservations").update({ pay_unchecked: true }).eq("id", reservation.id);
+      if (markError) console.warn("[pay-link/confirm] 확인 필요 표시 실패:", markError.message);
+    }
+
     // 사장님 휴대폰 알림 먼저 → 알림톡 (휴대폰 알림이 갔으면 10분 뒤에, 그 사이 예약 상태를 바꾸면 안 보냄 · 당일 예약은 바로)
     try {
       const { data: company } = await adminClient
@@ -126,7 +133,8 @@ export async function POST(request: NextRequest) {
       const pushed = isDemoCompany || !company?.slug ? 0 : await sendOwnerPush(adminClient, reservation.company_id, {
         title: "링크 결제가 완료됐어요",
         body: `${reservation.orderer_name ?? "손님"} · ${reservation.final_price?.toLocaleString() ?? ""}원 · ${reservation.desired_date ?? ""}${reservation.desired_time ? ` ${reservation.desired_time}` : ""}`,
-        url: `/${company.slug}/admin/dashboard?tab=reservations`,
+        // 알림을 눌러 들어오면 확인한 걸로 (check=예약) — 미뤄 둔 알림톡이 안 간다
+        url: `/${company.slug}/admin/dashboard?tab=reservations&check=${reservation.id}`,
       });
 
       // 사장님이 '예약 접수 알림톡 받기'를 해제했으면 링크결제 완료 알림도 보내지 않는다

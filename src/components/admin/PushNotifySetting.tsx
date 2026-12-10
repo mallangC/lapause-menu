@@ -23,7 +23,7 @@ const isStandalone = () =>
 type Audience = "owner" | "operator";
 /** 받는 사람마다 다른 말 — 사장님: 새 예약 · 운영자: 판매 신청 */
 const COPY: Record<Audience, { what: string; screen: string; path: string }> = {
-  owner: { what: "새 예약이 접수되면", screen: "Flo.Aide 사장님 화면", path: "내 정보 → 휴대폰 알림 받기" },
+  owner: { what: "새 예약 접수, 링크결제 완료, 손님 문의가 있으면", screen: "Flo.Aide 사장님 화면", path: "내 정보 → 휴대폰 알림 받기" },
   operator: { what: "판매 신청이 접수되면", screen: "Flo.Aide 운영자 화면", path: "내 정보 → 휴대폰 알림 받기" },
 };
 

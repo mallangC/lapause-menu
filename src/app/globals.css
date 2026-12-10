@@ -34,10 +34,11 @@ input, textarea, select {
   font-size: max(16px, 1em);
 }
 
-/* 스크롤바 자리를 늘 잡아 둔다 — PC(스크롤바가 보이는 설정)에서 짧은 탭 ↔ 긴 탭(통계 등)을 오갈 때
-   스크롤바가 생겼다 없어지며 가운데 정렬된 화면·탭 메뉴가 좌우로 밀리지 않게 (휴대폰·맥 트랙패드처럼 겹쳐 보이는 스크롤바는 영향 없음) */
+/* 스크롤바 칸을 늘 그려 둔다 — PC(스크롤바가 보이는 설정)에서 짧은 탭 ↔ 긴 탭(통계 등)을 오갈 때
+   스크롤바가 생겼다 없어지며 가운데 정렬된 화면·탭 메뉴가 좌우로 밀리지 않게 (휴대폰·맥 트랙패드처럼 겹쳐 보이는 스크롤바는 영향 없음)
+   scrollbar-gutter: stable 은 짧은 페이지에서 빈자리로 남아 오른쪽 끝에 바탕(베이지)이 띠처럼 보여서 쓰지 않는다 */
 html {
-  scrollbar-gutter: stable;
+  overflow-y: scroll;
 }
 
 body {
@@ -336,3 +337,19 @@ body {
   0% { transform: scale(0.85); opacity: 0; }
   100% { transform: scale(1); opacity: 1; }
 }
+
+/* 공지 작성 — 보이는 화면 그대로 고치는 본문 (공지 보기 화면과 같은 글자·사진 모양) */
+.announce-editor .ProseMirror { outline: none; min-height: 16rem; }
+.announce-editor .ProseMirror p { margin: 0; font-size: 0.875rem; line-height: 1.625; color: var(--color-gray-600); white-space: pre-wrap; }
+.announce-editor .ProseMirror img {
+  display: block; max-width: min(100%, 420px); max-height: 60vh; margin: 0.75rem auto;
+  object-fit: contain; border-radius: 0.75rem; border: 1px solid var(--color-gray-100); cursor: grab;
+}
+.announce-editor .ProseMirror img.ProseMirror-selectednode { outline: 2px solid var(--color-gray-900); outline-offset: 2px; }
+.announce-editor .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--color-gray-300);
+}
+.announce-editor .ProseMirror-gapcursor:after { border-top-color: var(--color-gray-900); }
+/* 목록 줄("1. ", "- ") — 넘어가는 줄은 번호 뒤 글자 시작점에 맞춘다 (공지 보기 화면과 같게) */
+.announce-editor .ProseMirror p.list-line { overflow-wrap: anywhere; }
+.announce-editor .ProseMirror .list-marker { display: inline-block; white-space: pre; }

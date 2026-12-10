@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cleanCategory } from "@/app/announcements/announcementShared";
 import { createClient as createServerAuthClient } from "@/lib/supabase/server";
 import { createClient } from "@supabase/supabase-js";
 
@@ -14,7 +15,7 @@ export async function POST(request: NextRequest) {
   const operatorId = await verifyOperator();
   if (!operatorId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { title, body, imageUrls } = await request.json();
+  const { title, body, imageUrls, pinned, category } = await request.json();
   if (!title?.trim()) return NextResponse.json({ error: "제목을 입력해주세요." }, { status: 400 });
 
   const adminClient = createClient(
@@ -29,6 +30,8 @@ export async function POST(request: NextRequest) {
       title: title.trim(),
       body: body || null,
       image_urls: Array.isArray(imageUrls) ? imageUrls : [],
+      pinned: pinned === true,
+      category: cleanCategory(category),
     })
     .select()
     .single();

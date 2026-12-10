@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
   try {
     await sendWebPush({ endpoint, p256dh, auth }, {
       title: "알림이 활성화됐어요",
-      body: "새 예약이 접수되면 이 기기로 바로 알려 드려요.",
+      body: "새 예약 접수, 링크결제 완료, 손님 문의가 있으면 이 기기로 바로 알려 드려요.",
       url: `/${company.slug}/admin/dashboard?tab=myinfo`,
       tag: "push-enabled",
     });

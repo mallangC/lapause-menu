@@ -36,6 +36,8 @@ export interface Reservation {
   naver_booking_id?: string | null;
   /** 네이버 메일로 자동으로 들어온 새 예약·취소 — 사장님이 열어 볼 때까지 true */
   naver_unchecked?: boolean;
+  /** 링크결제 완료 — 사장님이 확인하기 전 (확인하면 10분 미뤄 둔 사장님 알림톡이 가지 않는다) */
+  pay_unchecked?: boolean;
   delivery_type: string;
   delivery_fee: number | null;
   admin_memo: string | null;

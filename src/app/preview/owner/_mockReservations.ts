@@ -340,10 +340,31 @@ function makeNaverMocks(): Reservation[] {
       requests: "네이버 결제: 신용카드",
       naver_booking_id: "1412900002",
     },
+    // 링크결제 완료 (확인 전) — 알림 종에 '결제 완료'로 보인다. 확인하면 미뤄 둔 사장님 알림톡이 안 간다
+    {
+      ...base,
+      id: "paylink-1",
+      created_at: new Date(2026, 10, 10, 8, 30).toISOString(),
+      status: "준비중",
+      orderer_name: "최지은",
+      orderer_phone: "010-5521-3087",
+      channel: "카카오",
+      order_type: "link",
+      order_path: "pay_link",
+      items: [item(p1)],
+      final_price: p1.price,
+      cancel_reason: null,
+      desired_date: "2026-11-14",
+      desired_time: "15:00",
+      requests: null,
+      naver_booking_id: null,
+      naver_unchecked: false,
+      pay_unchecked: true,
+    },
   ] as Reservation[];
 }
 
-/** 9~12월 목업 예약 전체 (오늘 = 2026-11-10 고정) + 확인 전 네이버 예약 2건 */
+/** 9~12월 목업 예약 전체 (오늘 = 2026-11-10 고정) + 확인 전 네이버 예약 2건 · 링크결제 1건 */
 export function makeMockReservations(): Reservation[] {
   return [...[9, 10, 11, 12].flatMap((m) => makeMonth(2026, m, PREVIEW_TODAY_STR)), ...makeNaverMocks()];
 }

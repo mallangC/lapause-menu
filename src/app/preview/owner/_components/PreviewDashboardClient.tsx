@@ -92,10 +92,10 @@ export default function PreviewDashboardClient() {
 
   // 목업 예약 (9~12월, 오늘 = 2026-11-10 고정) — 대시보드 요약과 예약 관리가 같은 데이터를 쓴다
   const [reservations, setReservations] = useState(() => makeMockReservations());
-  // 확인 전 네이버 예약 (알림 종) — 목업 예약 중 naver_unchecked 인 것. 확인하면 화면 안에서만 지운다
-  const naverUnchecked = reservations.filter((r) => r.naver_unchecked);
+  // 확인 전 네이버 예약·링크결제 (알림 종) — 목업 예약 중 naver_unchecked·pay_unchecked 인 것. 확인하면 화면 안에서만 지운다
+  const naverUnchecked = reservations.filter((r) => r.naver_unchecked || r.pay_unchecked);
   const checkNaver = (id?: string) =>
-    setReservations((prev) => prev.map((r) => (r.naver_unchecked && (!id || r.id === id) ? { ...r, naver_unchecked: false } : r)));
+    setReservations((prev) => prev.map((r) => ((r.naver_unchecked || r.pay_unchecked) && (!id || r.id === id) ? { ...r, naver_unchecked: false, pay_unchecked: false } : r)));
   const [reservationStatusFilter, setReservationStatusFilter] = useState<string | undefined>(undefined);
   // 한 번 연 예약 관리 탭은 숨기기만 하고 유지 (실제 화면과 같이 보던 달·펼친 예약이 남는다)
   const [reservationsOpened, setReservationsOpened] = useState(false);

@@ -196,7 +196,8 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
   const monthRef = useRef(reservationMonth);
   monthRef.current = reservationMonth;
   const [liveToast, setLiveToast] = useState<{ text: string; tab: Tab } | null>(null);
-  // 확인하지 않은 네이버 예약 (메일로 자동으로 들어온 새 예약·취소) — 열어 볼 때까지 예약 관리 탭에 빨간 숫자·목록 위 안내
+  // 확인하지 않은 네이버 예약 (메일로 자동으로 들어온 새 예약·취소) · 링크결제 완료 — 열어 보거나 '확인'할 때까지 알림 종에
+  // (링크결제는 확인하면 10분 미뤄 둔 사장님 알림톡도 가지 않는다)
   const [naverUnchecked, setNaverUnchecked] = useState<Reservation[]>([]);
   const naverUncheckedIds = useRef(new Set<string>());
   naverUncheckedIds.current = new Set(naverUnchecked.map((r) => r.id));
@@ -205,13 +206,26 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
       .from("reservations")
       .select("*")
       .eq("company_id", companyId)
-      .eq("naver_unchecked", true)
+      .or("naver_unchecked.eq.true,pay_unchecked.eq.true")
       .is("deleted_at", null)
       .order("created_at", { ascending: false })
       .limit(50)
       .then(({ data }) => setNaverUnchecked((data as Reservation[] | null) ?? []));
   useEffect(() => {
     loadNaverUnchecked();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companyId]);
+  // 링크결제 완료 휴대폰 알림을 눌러 들어왔으면 (…&check=예약) — 확인한 걸로 저장하고 주소에서 뺀다
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const id = url.searchParams.get("check");
+    if (!id) return;
+    url.searchParams.delete("check");
+    window.history.replaceState(window.history.state, "", url.toString());
+    supabase.from("reservations").update({ pay_unchecked: false }).eq("id", id).eq("company_id", companyId).then(({ error }) => {
+      if (error) console.error("[pay] 알림으로 확인 처리 실패:", error.message);
+      else setNaverUnchecked((prev) => prev.filter((r) => r.id !== id || r.naver_unchecked));
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [companyId]);
   // 알림에서 고른 예약 — 예약 관리 탭이 받아서 그 달로 옮겨 상세를 연다
@@ -221,12 +235,21 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
     const ids = id ? [id] : naverUnchecked.map((r) => r.id);
     if (!ids.length) return;
     setNaverUnchecked((prev) => prev.filter((r) => !ids.includes(r.id)));
-    setAllReservations((prev) => prev.map((r) => (ids.includes(r.id) ? { ...r, naver_unchecked: false } : r)));
-    const { error } = await supabase.from("reservations").update({ naver_unchecked: false }).in("id", ids);
+    // (종 목록은 50건까지라 — 목록에 없으면 불러온 예약에서 찾는다)
+    const before = new Map([...allReservations, ...naverUnchecked].filter((r) => ids.includes(r.id)).map((r) => [r.id, r] as const));
+    setAllReservations((prev) => prev.map((r) => (ids.includes(r.id) ? { ...r, naver_unchecked: false, pay_unchecked: false } : r)));
+    // 네이버 예약 확인 · 링크결제 확인 — 그 예약에 켜져 있는 것만 끈다
+    const naverIds = ids.filter((i) => before.get(i)?.naver_unchecked);
+    const payIds = ids.filter((i) => before.get(i)?.pay_unchecked);
+    const results = await Promise.all([
+      naverIds.length ? supabase.from("reservations").update({ naver_unchecked: false }).in("id", naverIds) : null,
+      payIds.length ? supabase.from("reservations").update({ pay_unchecked: false }).in("id", payIds) : null,
+    ]);
+    const error = results.find((r) => r?.error)?.error;
     if (error) {
       // 저장이 안 됐으면 원래대로 (사라졌다가 새로고침하면 다시 나타나는 일이 없게)
       console.error("[naver] 확인 처리 실패:", error.message);
-      setAllReservations((prev) => prev.map((r) => (ids.includes(r.id) ? { ...r, naver_unchecked: true } : r)));
+      setAllReservations((prev) => prev.map((r) => (before.has(r.id) ? { ...r, naver_unchecked: before.get(r.id)!.naver_unchecked, pay_unchecked: before.get(r.id)!.pay_unchecked } : r)));
       loadNaverUnchecked();
       alert("확인 처리를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
     }
@@ -257,9 +280,9 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
           }
           bumpReservationsVersion();
           // 확인 필요 목록 — 네이버 예약이 바뀌었거나 목록에 있던 예약일 때만 다시 (다른 예약 변경마다 조회하지 않게)
-          const changed = (payload.new ?? null) as { id?: string; naver_booking_id?: string | null; naver_unchecked?: boolean | null } | null;
+          const changed = (payload.new ?? null) as { id?: string; naver_booking_id?: string | null; naver_unchecked?: boolean | null; pay_unchecked?: boolean | null } | null;
           const changedId = changed?.id ?? (payload.old as { id?: string } | null)?.id;
-          if (changed?.naver_booking_id || changed?.naver_unchecked || (changedId && naverUncheckedIds.current.has(changedId))) loadNaverUnchecked();
+          if (changed?.naver_booking_id || changed?.naver_unchecked || changed?.pay_unchecked || (changedId && naverUncheckedIds.current.has(changedId))) loadNaverUnchecked();
 
           // 알림 — 손님이 낸 주문·네이버 메일 예약만 (사장님이 직접 추가·수정한 건 알리지 않는다)
           const row = payload.new as { orderer_name?: string; desired_date?: string; desired_time?: string | null; status?: string; order_type?: string | null; naver_booking_id?: string | null } | null;

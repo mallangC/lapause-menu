@@ -6,6 +6,7 @@ export const dynamic = "force-dynamic";
 
 // 1분마다(크론) — 휴대폰 알림이 간 사장님에게 10분 미뤄 둔 알림톡 중 때가 된 것을 보낸다
 // · 그 사이 예약 상태가 바뀌었거나(사장님이 확인) 예약이 지워졌으면 보내지 않는다
+// · 링크결제 완료는 상태가 바뀌지 않으므로 — 알림 종에서 '확인'(pay_unchecked=false)했으면 보내지 않는다
 // · 한 번 꺼낸 건 먼저 지우고 보낸다 (크론이 겹쳐도 두 번 가지 않게)
 export async function POST(request: NextRequest) {
   const secret = request.headers.get("x-internal-secret");
@@ -29,8 +30,10 @@ export async function POST(request: NextRequest) {
     const { data: claimed } = await db.from("delayed_owner_alimtalks").delete().eq("id", row.id).select("id");
     if (!claimed?.length) continue;
 
-    const { data: r } = await db.from("reservations").select("status, deleted_at").eq("id", row.reservation_id).maybeSingle();
+    const { data: r } = await db.from("reservations").select("*").eq("id", row.reservation_id).maybeSingle();
     if (!r || r.deleted_at || r.status !== row.status_at_enqueue) { skipped += 1; continue; }
+    // 링크결제 완료 — 사장님이 알림 종·휴대폰 알림에서 이미 확인했으면 보내지 않는다
+    if (row.kind === "payment_completed" && r.pay_unchecked === false) { skipped += 1; continue; }
 
     try {
       await sendOwnerAlimtalkJob({ kind: row.kind, args: row.payload } as OwnerAlimtalkJob);

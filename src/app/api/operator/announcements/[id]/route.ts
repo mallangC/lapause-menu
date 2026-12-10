@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cleanCategory } from "@/app/announcements/announcementShared";
 import { createClient as createServerAuthClient } from "@/lib/supabase/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
@@ -25,7 +26,7 @@ export async function PATCH(
 ) {
   if (!(await verifyOperator())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
-  const { title, body, imageUrls } = await request.json();
+  const { title, body, imageUrls, pinned, category } = await request.json();
   if (!title?.trim()) return NextResponse.json({ error: "제목을 입력해주세요." }, { status: 400 });
 
   const adminClient = createClient(
@@ -42,6 +43,8 @@ export async function PATCH(
       title: title.trim(),
       body: body || null,
       image_urls: Array.isArray(imageUrls) ? imageUrls : [],
+      pinned: pinned === true,
+      category: cleanCategory(category),
       updated_at: new Date().toISOString(),
     })
     .eq("id", id);
