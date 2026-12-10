@@ -26,7 +26,7 @@ import PreviewReservationsTab from "./PreviewReservationsTab";
 import ReservationsCoach from "../ReservationsCoach";
 import DashboardCoach, { OWNER_SETTINGS_OPEN_EVENT } from "../DashboardCoach";
 
-type Tab = "dashboard" | "reservations" | "products" | "stats" | "settlement" | "company" | "ordersettings" | "business" | "reservation" | "menusettings" | "settings" | "plan" | "myinfo";
+type Tab = "dashboard" | "reservations" | "products" | "stats" | "settlement" | "expenses" | "company" | "ordersettings" | "business" | "reservation" | "menusettings" | "settings" | "plan" | "myinfo";
 
 // 아직 만들지 않은 탭 자리
 function TabComingSoon({ label }: { label: string }) {
@@ -52,9 +52,10 @@ export default function PreviewDashboardClient() {
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
     noticeTimer.current = setTimeout(() => setNotice(null), 2500);
   };
-  // 탭 이동 — 정산·요금제·매장 정보는 미리보기에서 화면을 만들지 않고 안내만 띄운다
+  // 탭 이동 — 정산·지출 관리·요금제·매장 정보는 미리보기에서 화면을 만들지 않고 안내만 띄운다
   const selectTab = (key: Tab) => {
     if (key === "settlement") return showNotice("실제 관리자 화면에서는 정산 페이지로 연결돼요.\n미리보기라 이동하지 않아요.");
+    if (key === "expenses") return showNotice("실제 관리자 화면에서는 지출 관리 페이지로 연결돼요.\n미리보기라 이동하지 않아요.");
     if (key === "plan") return showNotice("실제 관리자 화면에서는 요금제 페이지로 연결돼요.\n미리보기라 이동하지 않아요.");
     if (key === "company") return showNotice("실제 관리자 화면에서는 매장 정보 페이지로 연결돼요.\n미리보기라 이동하지 않아요.");
     // 설정 하위 화면(영업 설정·판매 설정 등)도 열지 않는다 — 대시보드 기능 현황의 '설정' 버튼 등에서 들어오는 경우 포함
@@ -114,6 +115,7 @@ export default function PreviewDashboardClient() {
     { key: "products", label: "상품 관리" },
     { key: "stats", label: "통계", statsOnly: true },
     { key: "settlement", label: "정산", statsOnly: true },
+    { key: "expenses", label: "지출 관리" },
     { key: "plan", label: "요금제" },
   ];
 

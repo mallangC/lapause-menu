@@ -1,6 +1,7 @@
 "use client";
 
 import InquiriesTab from "./InquiriesTab";
+import ExpensesTab from "./ExpensesTab";
 import { SUBSCRIPTION_INACTIVE_MESSAGE, TRIAL_WARN_DAYS, trialDaysLeft, type Plan } from "@/lib/subscriptionAccess";
 import NaverMailPanel from "./NaverMailPanel";
 import NaverBell from "./NaverBell";
@@ -32,8 +33,8 @@ import DashboardOverviewTab from "./DashboardOverviewTab";
 import { TodayColorsPrompt } from "./TodayColors";
 import { notifyMenuChanged } from "@/lib/menuCacheClient";
 
-type Tab = "dashboard" | "reservations" | "inquiries" | "products" | "stats" | "settlement" | "company" | "ordersettings" | "business" | "reservation" | "menusettings" | "settings" | "plan" | "myinfo";
-const TABS: Tab[] = ["dashboard", "reservations", "inquiries", "products", "stats", "settlement", "company", "ordersettings", "business", "reservation", "menusettings", "settings", "plan", "myinfo"];
+type Tab = "dashboard" | "reservations" | "inquiries" | "products" | "stats" | "settlement" | "expenses" | "company" | "ordersettings" | "business" | "reservation" | "menusettings" | "settings" | "plan" | "myinfo";
+const TABS: Tab[] = ["dashboard", "reservations", "inquiries", "products", "stats", "settlement", "expenses", "company", "ordersettings", "business", "reservation", "menusettings", "settings", "plan", "myinfo"];
 /** 아래에 저장 줄이 붙는 설정 탭 */
 const SAVE_BAR_TABS: Tab[] = ["company", "ordersettings", "business", "reservation", "settings"];
 // 주소의 ?tab= 값을 탭으로 — 없거나 모르는 값이면 대시보드
@@ -356,6 +357,8 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
     { key: "products", label: "상품 관리" },
     { key: "stats", label: "통계", statsOnly: true },
     { key: "settlement", label: "정산", statsOnly: true },
+    // 지출 관리 — 판매 신청과 상관없이 모든 매장
+    { key: "expenses", label: "지출 관리" },
     { key: "plan", label: "요금제" },
   ];
 
@@ -602,6 +605,13 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
                   goTab(toTab(tab));
                 }}
               />
+            </div>
+          )}
+
+          {/* 지출 관리 — 산 내역 · 거래처 */}
+          {visitedTabs.has("expenses") && (
+            <div className={activeTab === "expenses" ? "" : "hidden"}>
+              <ExpensesTab companyId={companyId} />
             </div>
           )}
 
