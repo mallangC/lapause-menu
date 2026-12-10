@@ -6,7 +6,9 @@ import { createClient } from "@/lib/supabase/server";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 import AnnouncementsBoardClient from "./AnnouncementsBoardClient";
 
-export default async function AnnouncementsPage() {
+// ?id=공지번호 — 공지마다 주소가 달라 뒤로가기·링크 공유가 된다
+export default async function AnnouncementsPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
+  const { id: initialId } = await searchParams;
   const supabase = await createClient();
   const user = await getAuthUser(supabase);
   if (!user) redirect("/login");
@@ -49,6 +51,7 @@ export default async function AnnouncementsPage() {
         <AnnouncementsBoardClient
           announcements={(announcements ?? []).map((a) => ({ ...a, image_urls: a.image_urls ?? [] }))}
           canEdit={isOperator}
+          initialId={initialId ?? null}
         />
       </main>
     </div>

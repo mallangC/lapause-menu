@@ -7,6 +7,7 @@ import { resizeToWebp } from "@/lib/imageThumb";
 import type { SaveButtonHandle } from "@/components/admin/SaveButton";
 import SaveBar from "@/components/admin/SaveBar";
 import { useDirty } from "@/components/admin/useDirty";
+import { removeStorageFiles } from "@/lib/storageCleanup";
 import { notifyMenuChanged } from "@/lib/menuCacheClient";
 import type { Plan } from "@/lib/subscriptionAccess";
 import { InfoIcon } from "@/components/InfoTip";
@@ -49,11 +50,19 @@ export default function CompanyInfoTab({ companyId, initialName, initialLogo, sl
   const isPresetParking = (v: string) => (PARKING_PRESETS as readonly string[]).includes(v);
   const [parkingCustom, setParkingCustom] = useState(!!initialParking && !isPresetParking(initialParking));
   // 마지막으로 저장된 값 (되돌리기용) · 바뀐 내용이 있는지
+  // 고른 로고는 브라우저에만 담아 둔다 (미리보기 주소 blob: → 줄인 사진) — [저장]을 눌러야 올라간다
+  const pendingLogo = useRef<{ url: string; blob: Blob; ext: string; type: string } | null>(null);
+  const dropPendingLogo = () => {
+    if (pendingLogo.current) URL.revokeObjectURL(pendingLogo.current.url);
+    pendingLogo.current = null;
+  };
+
   const saved = useRef({ name: initialName, logoUrl: initialLogo, locationUrl: initialNaverTalkUrl ?? "", kakaoChannelUrl: initialKakaoChannelUrl ?? "", instagramUrl: initialInstagramUrl ?? "", youtubeUrl: initialYoutubeUrl ?? "", parking: initialParking ?? "" });
   const { dirty, clean } = useDirty("company", JSON.stringify({ name, logoUrl, locationUrl, kakaoChannelUrl, instagramUrl, youtubeUrl, parking }));
   const revert = () => {
     const v = saved.current;
     setName(v.name);
+    dropPendingLogo();
     setLogoUrl(v.logoUrl);
     setNaverTalkUrl(v.locationUrl);
     setKakaoChannelUrl(v.kakaoChannelUrl);
@@ -84,30 +93,33 @@ export default function CompanyInfoTab({ companyId, initialName, initialLogo, sl
     } catch {
       /* 줄이지 못하면 원본 그대로 */
     }
-    const ext = upload === file ? file.name.split(".").pop() : "webp";
-    const path = `logos/${Date.now()}.${ext}`;
-    const { error: uploadError } = await supabase.storage
-      .from("product_menu")
-      .upload(path, upload, { upsert: false, contentType: upload === file ? file.type : "image/webp" });
-
-    if (uploadError) {
-      setError("로고 업로드 실패: " + uploadError.message);
-      setUploading(false);
-      return;
-    }
-
-    const { data: urlData } = supabase.storage.from("product_menu").getPublicUrl(path);
-    setLogoUrl(urlData.publicUrl);
+    dropPendingLogo();
+    const url = URL.createObjectURL(upload);
+    pendingLogo.current = { url, blob: upload, ext: upload === file ? file.name.split(".").pop() || "png" : "webp", type: upload === file ? file.type : "image/webp" };
+    setLogoUrl(url);
     setUploading(false);
   };
 
   const handleSave = async () => {
     setError(null);
 
+    // 새로 고른 로고 — 이제 올리고 진짜 주소로 바꾼다
+    let finalLogo = logoUrl;
+    if (logoUrl && pendingLogo.current?.url === logoUrl) {
+      const p = pendingLogo.current;
+      const path = `logos/${Date.now()}.${p.ext}`;
+      const { error: uploadError } = await supabase.storage.from("product_menu").upload(path, p.blob, { upsert: false, contentType: p.type });
+      if (uploadError) {
+        setError("로고 업로드 실패: " + uploadError.message);
+        return false;
+      }
+      finalLogo = supabase.storage.from("product_menu").getPublicUrl(path).data.publicUrl;
+    }
+
     const [{ error: updateError }, { error: settingsError }] = await Promise.all([
       supabase.from("companies").update({ name }).eq("id", companyId),
       supabase.from("company_settings").update({
-        logo_image: logoUrl,
+        logo_image: finalLogo,
         location_url: locationUrl || null,
         kakao_channel_url: kakaoChannelUrl || null,
         instagram_url: instagramUrl || null,
@@ -122,9 +134,16 @@ export default function CompanyInfoTab({ companyId, initialName, initialLogo, sl
       return false;
     }
     notifyMenuChanged();
-    onSettingsSaved?.({ location_url: locationUrl || null, kakao_channel_url: kakaoChannelUrl || null, instagram_url: instagramUrl || null, youtube_url: youtubeUrl || null, parking: parking || null, logo_image: logoUrl });
-    onSave(name, logoUrl, locationUrl || null, kakaoChannelUrl || null, instagramUrl || null, youtubeUrl || null);
-    saved.current = { name, logoUrl, locationUrl, kakaoChannelUrl, instagramUrl, youtubeUrl, parking };
+    // 바꾸거나 지운 예전 로고 파일은 저장소에서 지운다
+    const oldLogo = saved.current.logoUrl;
+    if (oldLogo && oldLogo !== finalLogo && oldLogo.includes("/product_menu/logos/")) removeStorageFiles(supabase, "product_menu", [oldLogo]);
+    if (finalLogo !== logoUrl) {
+      dropPendingLogo();
+      setLogoUrl(finalLogo);
+    }
+    onSettingsSaved?.({ location_url: locationUrl || null, kakao_channel_url: kakaoChannelUrl || null, instagram_url: instagramUrl || null, youtube_url: youtubeUrl || null, parking: parking || null, logo_image: finalLogo });
+    onSave(name, finalLogo, locationUrl || null, kakaoChannelUrl || null, instagramUrl || null, youtubeUrl || null);
+    saved.current = { name, logoUrl: finalLogo, locationUrl, kakaoChannelUrl, instagramUrl, youtubeUrl, parking };
     clean();
   };
 
@@ -167,7 +186,7 @@ export default function CompanyInfoTab({ companyId, initialName, initialLogo, sl
             <label className="block text-sm font-medium text-gray-700 mb-2">로고 이미지</label>
             {logoUrl ? (
               <div className="relative w-28 h-28 rounded-xl overflow-hidden border border-gray-300 bg-white">
-                <Image src={logoUrl} alt="로고" fill className="object-contain p-2" />
+                <Image src={logoUrl} alt="로고" fill className="object-contain p-2" unoptimized={logoUrl.startsWith("blob:")} />
                 <button
                   type="button"
                   onClick={() => { setLogoUrl(null); if (fileInputRef.current) fileInputRef.current.value = ""; }}
@@ -182,7 +201,7 @@ export default function CompanyInfoTab({ companyId, initialName, initialLogo, sl
                 className="w-28 h-28 rounded-xl border-2 border-dashed border-gray-300 flex flex-col items-center justify-center cursor-pointer hover:border-gray-500 transition-colors text-gray-400 hover:text-gray-600"
               >
                 {uploading ? (
-                  <span className="text-xs">업로드 중...</span>
+                  <span className="text-xs">준비 중...</span>
                 ) : (
                   <><span className="text-3xl">+</span><span className="text-xs mt-1">로고 추가</span></>
                 )}

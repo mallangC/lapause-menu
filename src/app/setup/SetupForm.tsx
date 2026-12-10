@@ -57,6 +57,9 @@ export default function SetupForm({ initialOwnerName = "", initialOwnerPhone = "
     setName(value);
   };
 
+  // 고른 로고는 브라우저에만 담아 둔다 (미리보기 주소 blob: → 줄인 사진) — [시작하기]를 눌러야 올라간다
+  const pendingLogo = useRef<{ url: string; blob: Blob; ext: string; type: string } | null>(null);
+
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -70,23 +73,10 @@ export default function SetupForm({ initialOwnerName = "", initialOwnerPhone = "
     } catch {
       /* 줄이지 못하면 원본 그대로 */
     }
-    const ext = upload === file ? file.name.split(".").pop() : "webp";
-    const path = `logos/${Date.now()}.${ext}`;
-    const { error: uploadError } = await supabase.storage
-      .from("product_menu")
-      .upload(path, upload, { upsert: false, contentType: upload === file ? file.type : "image/webp" });
-
-    if (uploadError) {
-      setError("로고 업로드 실패: " + uploadError.message);
-      setUploading(false);
-      return;
-    }
-
-    const { data: urlData } = supabase.storage
-      .from("product_menu")
-      .getPublicUrl(path);
-
-    setLogoUrl(urlData.publicUrl);
+    if (pendingLogo.current) URL.revokeObjectURL(pendingLogo.current.url);
+    const url = URL.createObjectURL(upload);
+    pendingLogo.current = { url, blob: upload, ext: upload === file ? file.name.split(".").pop() || "png" : "webp", type: upload === file ? file.type : "image/webp" };
+    setLogoUrl(url);
     setUploading(false);
   };
 
@@ -121,12 +111,29 @@ export default function SetupForm({ initialOwnerName = "", initialOwnerPhone = "
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { router.push("/"); return; }
 
+    // 고른 로고 — 이제 올리고 진짜 주소로 바꾼다
+    let finalLogo = logoUrl;
+    if (logoUrl && pendingLogo.current?.url === logoUrl) {
+      const p = pendingLogo.current;
+      const path = `logos/${Date.now()}.${p.ext}`;
+      const { error: uploadError } = await supabase.storage.from("product_menu").upload(path, p.blob, { upsert: false, contentType: p.type });
+      if (uploadError) {
+        setError("로고 업로드 실패: " + uploadError.message);
+        setLoading(false);
+        return;
+      }
+      finalLogo = supabase.storage.from("product_menu").getPublicUrl(path).data.publicUrl;
+      URL.revokeObjectURL(p.url);
+      pendingLogo.current = null;
+      setLogoUrl(finalLogo);
+    }
+
     // 매장 이름·주소·로고 저장 + 카드 없는 무료 체험 시작 — 체험 전에는 DB가 사장님 키로 매장 수정을 막아 서버에서 처리한다
     // (무료 체험은 한 번도 체험하지 않은 매장만 시작되고, 이미 체험·구독했으면 서버가 그냥 넘어간다)
     const companyRes = await fetch("/api/setup/company", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, slug, logoUrl }),
+      body: JSON.stringify({ name, slug, logoUrl: finalLogo }),
     }).catch(() => null);
     const companyData = (await companyRes?.json().catch(() => null)) as { error?: string; wasPending?: boolean } | null;
     if (!companyRes?.ok) {
@@ -229,7 +236,7 @@ export default function SetupForm({ initialOwnerName = "", initialOwnerPhone = "
             onClick={() => fileInputRef.current?.click()}
             className="w-24 h-24 rounded-xl border-2 border-dashed border-gray-300 flex flex-col items-center justify-center cursor-pointer hover:border-gray-400 transition-colors text-gray-400 hover:text-gray-500"
           >
-            {uploading ? <span className="text-xs">업로드 중...</span> : (
+            {uploading ? <span className="text-xs">준비 중...</span> : (
               <><span className="text-2xl">+</span><span className="text-xs mt-1">로고</span></>
             )}
           </div>

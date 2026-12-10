@@ -1,5 +1,6 @@
 "use client";
 
+import { formatPhone } from "@/lib/format";
 import PriceTag from "@/components/PriceTag";
 import { getVisitorId } from "@/lib/visitor";
 import { applyOptions } from "@/lib/productOptions";
@@ -1482,7 +1483,7 @@ export default function StoreWelcomeClient({ slug, companyName, logoImage, theme
                   />
                   <input
                     value={contact.phone}
-                    onChange={(e) => setContact((c) => ({ ...c, phone: e.target.value.replace(/[^\d-]/g, "").slice(0, 13) }))}
+                    onChange={(e) => setContact((c) => ({ ...c, phone: formatPhone(e.target.value) }))}
                     placeholder="휴대폰 번호 (답변 받을 번호)"
                     inputMode="tel"
                     className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-[16px] focus:outline-none focus:border-gold-400"
