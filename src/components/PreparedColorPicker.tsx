@@ -29,7 +29,8 @@ interface Props {
 }
 
 export default function PreparedColorPicker({ mode, todayColors, value, onChange, error, hasPhoto, minPrice = 0, amount = 0, photoOrder = false }: Props) {
-  const locked = !canPickColor(minPrice, amount);
+  // 최소 금액은 원하는 색(먼 날짜)에만 — 가까운 날 오늘 색 중에서 고르는 건 금액과 관계없이
+  const locked = mode === "all" && !canPickColor(minPrice, amount);
   const colors = mode === "today" ? todayColors : [...TODAY_COLOR_OPTIONS];
   const options = [...colors, PREPARED_COLOR_TRUST];
 

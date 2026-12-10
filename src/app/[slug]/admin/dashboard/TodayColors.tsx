@@ -82,7 +82,7 @@ export function TodayColorsCard({ companyId, settings, onSaved, inGrid = false }
     if (timer.current) clearTimeout(timer.current);
   }, []);
 
-  // 기능 켜기·끄기 — 안 쓰는 매장은 꺼 두면 아침 팝업·손님 주문 화면 색 고르기가 모두 사라진다
+  // 기능 켜기·끄기 — 꺼 두면 아침 팝업과 가까운 날(색 맞춤 가능 일수 안쪽) 색 고르기가 사라진다 (그 이후 날짜의 원하는 색 주문은 그대로)
   const enabled = isTodayColorsEnabled(settings);
   const [toggling, setToggling] = useState(false);
   const toggleEnabled = async () => {
@@ -102,7 +102,7 @@ export function TodayColorsCard({ companyId, settings, onSaved, inGrid = false }
 
   const [m, d] = colorBusinessDate().slice(5).split("-").map(Number);
   const status = !enabled
-    ? "비활성화돼 있어요 · 손님 화면에 색을 고르는 칸이 나오지 않아요"
+    ? "비활성화돼 있어요 · 가까운 날 주문은 색을 고르지 않아요"
     : saving
     ? "저장 중..."
     : !decided

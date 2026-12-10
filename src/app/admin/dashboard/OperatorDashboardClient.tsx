@@ -1,19 +1,39 @@
 "use client";
 
+import ChartLegend from "@/components/ChartLegend";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, PieChart, Pie, Cell, Legend } from "recharts";
-import SettlementsTab from "./SettlementsTab";
-import VerificationTab, { type Application } from "./VerificationTab";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, PieChart, Pie, Cell } from "recharts";
+import dynamic from "next/dynamic";
+import type { Application } from "./VerificationTab";
 import OperatorBell, { type OpsAlert, type PendingApply } from "./OperatorBell";
-import MyInfoTab from "@/app/[slug]/admin/dashboard/MyInfoTab";
-import StoreManagementTab from "./StoreManagementTab";
-import BillingLogsTab, { BillingLog } from "./BillingLogsTab";
-import PromoCodesTab from "./PromoCodesTab";
+import type { BillingLog } from "./BillingLogsTab";
 import { ORDER_PATH_LABEL, type OrderPath } from "@/lib/trafficSource";
 import { inquiryItems, type InquirySettings } from "@/lib/inquiryChecklist";
-import ReservationLogsTab, { ReservationLog } from "./ReservationLogsTab";
-import ConsultAnalyticsTab from "./ConsultAnalyticsTab";
+import type { ReservationLog } from "./ReservationLogsTab";
+
+// 현황 말고 다른 탭 화면 코드는 그 탭을 처음 열 때 받는다 — 홈 화면 앱을 열 때 첫 화면(현황)이 빨리 뜨게
+function TabLoading() {
+  return (
+    <div className="bg-white rounded-xl border border-gray-100 p-4 md:p-5 space-y-4" aria-busy="true" aria-label="불러오는 중">
+      <div className="w-32 h-4 rounded-full bg-gray-100 animate-pulse" />
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="flex items-center justify-between gap-4">
+          <div className="w-40 h-3.5 rounded-full bg-gray-100 animate-pulse" />
+          <div className="w-20 h-3.5 rounded-full bg-gray-100 animate-pulse" />
+        </div>
+      ))}
+    </div>
+  );
+}
+const SettlementsTab = dynamic(() => import("./SettlementsTab"), { loading: TabLoading });
+const VerificationTab = dynamic(() => import("./VerificationTab"), { loading: TabLoading });
+const MyInfoTab = dynamic(() => import("@/app/[slug]/admin/dashboard/MyInfoTab"), { loading: TabLoading });
+const StoreManagementTab = dynamic(() => import("./StoreManagementTab"), { loading: TabLoading });
+const BillingLogsTab = dynamic(() => import("./BillingLogsTab"), { loading: TabLoading });
+const PromoCodesTab = dynamic(() => import("./PromoCodesTab"), { loading: TabLoading });
+const ReservationLogsTab = dynamic(() => import("./ReservationLogsTab"), { loading: TabLoading });
+const ConsultAnalyticsTab = dynamic(() => import("./ConsultAnalyticsTab"), { loading: TabLoading });
 
 interface Company {
   id: string;
@@ -597,12 +617,13 @@ export default function OperatorDashboardClient({ companies, reservations, produ
           {orderTypeData.length === 0 ? (
             <p className="text-sm text-gray-300 text-center py-8">데이터 없음</p>
           ) : (
-            <ResponsiveContainer width="100%" height={220}>
+            <>
+            <ResponsiveContainer width="100%" height={190}>
               <PieChart>
                 <Pie
                   data={orderTypeData}
                   cx="50%"
-                  cy="45%"
+                  cy="50%"
                   innerRadius={55}
                   outerRadius={85}
                   paddingAngle={3}
@@ -620,9 +641,10 @@ export default function OperatorDashboardClient({ companies, reservations, produ
                   }}
                   contentStyle={{ borderRadius: 8, border: "1px solid #e5e7eb", fontSize: 12 }}
                 />
-                <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingTop: 4 }} formatter={(value) => <span style={{ color: "#555" }}>{value}</span>} />
               </PieChart>
             </ResponsiveContainer>
+            <ChartLegend items={orderTypeData.map((d, i) => ({ name: d.name, color: ORDER_TYPE_COLORS[d.name] ?? PIE_COLORS[i % PIE_COLORS.length] }))} />
+            </>
           )}
         </div>
 

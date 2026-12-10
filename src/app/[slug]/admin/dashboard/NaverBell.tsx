@@ -23,6 +23,7 @@ export default function NaverBell({
   inbox = true,
   onOpenPlan,
   onOpenInquiries,
+  inquiriesVersion = 0,
 }: {
   companyId: string;
   settings: CompanySettings;
@@ -37,6 +38,7 @@ export default function NaverBell({
   onOpenPlan?: () => void;
   /** 답변 기다리는 문의를 누르면 — 문의 관리 탭으로 */
   onOpenInquiries?: () => void;
+  inquiriesVersion?: number;
 }) {
   const [open, setOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
@@ -73,7 +75,8 @@ export default function NaverBell({
       .limit(20)
       .then(({ data }) => { if (data) setWaitingInquiries(data as WaitingInquiry[]); });
   };
-  useEffect(loadInquiries, [companyId, inbox]); // eslint-disable-line react-hooks/exhaustive-deps
+  // inquiriesVersion — 새 문의가 오면(실시간) 다시 불러온다
+  useEffect(loadInquiries, [companyId, inbox, inquiriesVersion]); // eslint-disable-line react-hooks/exhaustive-deps
   const markNoticesRead = () => {
     // 이번에 열 때 새로 온 소식이 없으면 '새 소식' 표시도 지운다
     if (unreadNotices.length === 0) { setFreshIds(new Set()); return; }

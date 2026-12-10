@@ -5,7 +5,7 @@ import { PRODUCT_TYPES, SEASONS } from "@/lib/constants";
 import { sortByOrder } from "@/lib/productTypes";
 import ConsultClient from "./ConsultClient";
 import { parseChatAnswers, parseStyleOrder } from "@/lib/styleOrder";
-import { DEFAULT_COLOR_LEAD_DAYS, isTodayColorsEnabled, todayColorsFor } from "@/lib/todayColors";
+import { DEFAULT_COLOR_LEAD_DAYS, todayColorsFor } from "@/lib/todayColors";
 import { readAfterHours, readUnattended } from "@/lib/afterHours";
 
 interface Props {
@@ -76,7 +76,7 @@ export default async function ConsultPage({ params, searchParams }: Props) {
       chatAnswers={chatAnswers}
       todayColors={todayColorsFor(s as { today_colors?: string[]; today_colors_date?: string })}
       colorLeadDays={(s.color_lead_days as number | undefined) ?? DEFAULT_COLOR_LEAD_DAYS}
-      colorPickEnabled={isTodayColorsEnabled(s as { today_colors_enabled?: boolean | null })}
+      colorPickEnabled
       colorMinPrice={(s.color_min_price as number | undefined) ?? 0}
       afterHours={readAfterHours(s)}
       unattended={readUnattended(s)}

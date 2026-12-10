@@ -57,7 +57,7 @@ export default function SettlementTab({ companyId, refreshKey }: Props) {
   const [listLoading, setListLoading] = useState(true);
   const [pendingGross, setPendingGross] = useState(0);
   const [pendingCount, setPendingCount] = useState(0);
-  const [completedRows, setCompletedRows] = useState<{ total_amount: number; year_month: string }[]>([]);
+  const [completedRows, setCompletedRows] = useState<{ total_amount: number; year_month: string; transferred_at: string | null }[]>([]);
   const [loading, setLoading] = useState(true);
   const supabase = createClient();
 
@@ -67,7 +67,7 @@ export default function SettlementTab({ companyId, refreshKey }: Props) {
       const [{ data: completed }, { data: unsettled }] = await Promise.all([
         supabase
           .from("settlements")
-          .select("total_amount, year_month")
+          .select("total_amount, year_month, transferred_at")
           .eq("company_id", companyId)
           .eq("status", "completed"),
         supabase
@@ -115,9 +115,11 @@ export default function SettlementTab({ companyId, refreshKey }: Props) {
     [completedRows]
   );
 
-  const thisMonthKey = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`;
+  // 이번 달 정산 완료 — 정산 기간이 아니라 실제 입금일(한국 날짜) 기준 (입금일이 없는 예전 기록만 정산 월로)
+  const kstMonth = (d: Date) => new Date(d.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 7);
+  const thisMonthKey = kstMonth(new Date());
   const thisMonthCompleted = useMemo(
-    () => completedRows.filter((s) => s.year_month === thisMonthKey).reduce((sum, s) => sum + s.total_amount, 0),
+    () => completedRows.filter((s) => (s.transferred_at ? kstMonth(new Date(s.transferred_at)) : s.year_month) === thisMonthKey).reduce((sum, s) => sum + s.total_amount, 0),
     [completedRows, thisMonthKey]
   );
 

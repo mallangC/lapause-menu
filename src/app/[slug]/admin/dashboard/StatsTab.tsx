@@ -1,5 +1,6 @@
 "use client";
 
+import ChartLegend from "@/components/ChartLegend";
 import { useState, useEffect, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import TrafficStats from "./TrafficStats";
@@ -14,7 +15,7 @@ interface Props {
   refreshKey: number;
 }
 
-// get_company_stats RPC 결과 (supabase/migrations/20261028_get_company_stats.sql)
+// get_company_stats RPC 결과 (supabase/migrations/2026-10/20261028_get_company_stats.sql)
 interface CompanyStats {
   monthly: { ym: string; revenue: number; count: number }[];
   channels: { name: string; value: number }[];
@@ -396,12 +397,13 @@ export default function StatsTab({ companyId, refreshKey }: Props) {
           {channelData.length === 0 ? (
             <p className="text-sm text-gray-400 text-center py-8">데이터 없음</p>
           ) : (
-            <ResponsiveContainer width="100%" height={200}>
+            <>
+            <ResponsiveContainer width="100%" height={170}>
               <PieChart>
                 <Pie
                   data={channelData}
                   cx="50%"
-                  cy="42%"
+                  cy="50%"
                   innerRadius={45}
                   outerRadius={70}
                   paddingAngle={3}
@@ -412,9 +414,10 @@ export default function StatsTab({ companyId, refreshKey }: Props) {
                   ))}
                 </Pie>
                 <Tooltip formatter={(v) => { const total = channelData.reduce((s, d) => s + d.value, 0); const pct = total > 0 ? ((Number(v) / total) * 100).toFixed(0) : 0; return [`${Number(v)}건 (${pct}%)`]; }} contentStyle={{ borderRadius: "10px", border: "1px solid #ede8e0", fontSize: 12 }} />
-                <Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: 12, paddingTop: 4 }} formatter={(value) => <span style={{ color: "#555" }}>{value}</span>} />
               </PieChart>
             </ResponsiveContainer>
+            <ChartLegend items={channelData.map((d, i) => ({ name: d.name, color: CHANNEL_COLORS[d.name] ?? COLORS[i % COLORS.length] }))} />
+            </>
           )}
         </div>
 
@@ -423,12 +426,13 @@ export default function StatsTab({ companyId, refreshKey }: Props) {
           {typeData.length === 0 ? (
             <p className="text-sm text-gray-400 text-center py-8">데이터 없음</p>
           ) : (
-            <ResponsiveContainer width="100%" height={200}>
+            <>
+            <ResponsiveContainer width="100%" height={170}>
               <PieChart>
                 <Pie
                   data={typeData}
                   cx="50%"
-                  cy="42%"
+                  cy="50%"
                   innerRadius={45}
                   outerRadius={70}
                   paddingAngle={3}
@@ -439,9 +443,10 @@ export default function StatsTab({ companyId, refreshKey }: Props) {
                   ))}
                 </Pie>
                 <Tooltip formatter={(v) => { const total = typeData.reduce((s, d) => s + d.value, 0); const pct = total > 0 ? ((Number(v) / total) * 100).toFixed(0) : 0; return [`${Number(v)}건 (${pct}%)`]; }} contentStyle={{ borderRadius: "10px", border: "1px solid #ede8e0", fontSize: 12 }} />
-                <Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: 12, paddingTop: 4 }} formatter={(value) => <span style={{ color: "#555" }}>{value}</span>} />
               </PieChart>
             </ResponsiveContainer>
+            <ChartLegend items={typeData.map((d) => ({ name: d.name, color: colorForType(d.name) }))} />
+            </>
           )}
         </div>
       </section>

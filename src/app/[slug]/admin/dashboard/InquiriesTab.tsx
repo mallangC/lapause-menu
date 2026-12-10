@@ -34,7 +34,8 @@ const fmtTime = (iso: string) =>
 
 const SOURCE_LABEL: Record<Part["source"], string> = { settings: "매장 설정으로 답함", qa: "저장된 Q&A로 답함", none: "AI가 답하지 못함" };
 
-export default function InquiriesTab({ companyId }: { companyId: string }) {
+// onChanged — 답변·답변 안 함·새로고침 뒤 대시보드에 알린다 (알림 종 숫자도 같이 맞추고, refreshKey로 이 목록도 다시 불러온다)
+export default function InquiriesTab({ companyId, refreshKey = 0, onChanged }: { companyId: string; refreshKey?: number; onChanged?: () => void }) {
   const supabase = createClient();
   const [items, setItems] = useState<Inquiry[] | null>(null);
   const [qa, setQa] = useState<Qa[]>([]);
@@ -45,7 +46,10 @@ export default function InquiriesTab({ companyId }: { companyId: string }) {
   // 이번 달 문의에서 이어진 주문 (취소 제외) — AI 답을 보고 / 사장님께 문의한 뒤
   const [orders, setOrders] = useState({ ai: { n: 0, sum: 0 }, owner: { n: 0, sum: 0 } });
 
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = () => (onChanged ? onChanged() : load());
   const load = async () => {
+    setRefreshing(true);
     const [{ data }, { data: qaRows }] = await Promise.all([
       supabase
         .from("store_inquiries")
@@ -75,9 +79,11 @@ export default function InquiriesTab({ companyId }: { companyId: string }) {
       agg[r.inquiry_via].sum += r.final_price ?? 0;
     }
     setOrders(agg);
+    setRefreshing(false);
     setAiThisMonth(list.filter((i) => i.status === "ai_answered" && new Date(new Date(i.created_at).getTime() + 9 * 3600 * 1000).toISOString().slice(0, 7) === month).length);
   };
-  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [companyId]);
+  // refreshKey — 새 문의가 오거나 바뀌면(실시간) 다시 불러온다
+  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [companyId, refreshKey]);
 
   const waiting = (items ?? []).filter((i) => i.status === "forwarded");
   const aiAnswered = (items ?? []).filter((i) => i.status === "ai_answered" || i.status === "needs_owner");
@@ -93,6 +99,19 @@ export default function InquiriesTab({ companyId }: { companyId: string }) {
         <InfoTip label="문의 관리 설명">
           손님이 메뉴 첫 화면 &lsquo;궁금한 게 있어요&rsquo;에서 물어본 내용이에요. 매장 설정과 저장된 Q&amp;A로 답할 수 있는 건 AI가 바로 답하고, 나머지는 여기로 와요. 사장님이 답하고 저장한 Q&amp;A가 쌓일수록 AI가 답하는 문의가 늘어나요.
         </InfoTip>
+        {/* 새로고침 — 예약 관리와 같은 모양 */}
+        <button
+          type="button"
+          onClick={refresh}
+          disabled={refreshing}
+          className="ml-auto text-gray-400 hover:text-gray-600 transition-colors p-1.5 rounded-lg hover:bg-gray-100 disabled:opacity-40"
+          title="새로고침"
+          aria-label="새로고침"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+          </svg>
+        </button>
       </div>
 
       {/* 필터 + 목록을 박스 하나에 */}
@@ -147,7 +166,7 @@ export default function InquiriesTab({ companyId }: { companyId: string }) {
                   item={i}
                   open={openId === i.id}
                   onToggle={() => setOpenId((cur) => (cur === i.id ? null : i.id))}
-                  onSaved={load}
+                  onSaved={refresh}
                   onQaAdded={(q) => setQa((prev) => [q, ...prev])}
                 />
               ))}

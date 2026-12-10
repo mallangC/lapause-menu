@@ -4,7 +4,7 @@ import { getMenuData } from "@/lib/menuCache";
 import { generateThemeVars, DEFAULT_THEME_BG, DEFAULT_THEME_ACCENT } from "@/lib/theme";
 import ProductDetailClient from "./ProductDetailClient";
 import { readSeasonDeadlines, unavailableLabel } from "@/lib/seasonDeadline";
-import { DEFAULT_COLOR_LEAD_DAYS, isTodayColorsEnabled } from "@/lib/todayColors";
+import { DEFAULT_COLOR_LEAD_DAYS } from "@/lib/todayColors";
 
 interface Props {
   params: Promise<{ slug: string; productId: string }>;
@@ -61,9 +61,9 @@ export default async function ProductDetailPage({ params }: Props) {
       productTypeOrder={(s.product_type_order as string[] | null) ?? []}
       seasonOrder={(s.season_order as string[] | null) ?? []}
       seasonDeadlines={readSeasonDeadlines(s.season_deadlines)}
-      // 생화 안내 팝업의 꽃·색상 지정 조건 — 오늘 꽃 색상 기능을 쓰는 매장만, 색을 고르지 않는 시즌·바로 구매 상품은 빼고
+      // 생화 안내 팝업의 꽃·색상 지정 조건 — 색을 고르지 않는 시즌·바로 구매 상품은 빼고 (오늘 꽃 색상 기능과 관계없이)
       colorRule={
-        isTodayColorsEnabled(s as { today_colors_enabled?: boolean | null }) && !product.seasons?.length && !product.instant
+        !product.seasons?.length && !product.instant
           ? { minPrice: (s.color_min_price as number | undefined) ?? 0, leadDays: (s.color_lead_days as number | undefined) ?? DEFAULT_COLOR_LEAD_DAYS }
           : null
       }

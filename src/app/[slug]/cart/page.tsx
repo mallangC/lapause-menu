@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { getMenuData } from "@/lib/menuCache";
 import { generateThemeVars, DEFAULT_THEME_BG, DEFAULT_THEME_ACCENT } from "@/lib/theme";
 import CartClient from "./CartClient";
-import { DEFAULT_COLOR_LEAD_DAYS, isTodayColorsEnabled } from "@/lib/todayColors";
+import { DEFAULT_COLOR_LEAD_DAYS } from "@/lib/todayColors";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -38,12 +38,8 @@ export default async function CartPage({ params }: Props) {
         preservativePrice={(s.preservative_price as number) ?? 500}
         messageCardEnabled={(s.message_card_enabled as boolean) ?? false}
         messageCardPrice={(s.message_card_price as number) ?? 2000}
-        // 생화 안내 팝업의 색감 조건 — 오늘 꽃 색상 기능을 쓰는 매장만
-        colorRule={
-          isTodayColorsEnabled(s as { today_colors_enabled?: boolean | null })
-            ? { minPrice: (s.color_min_price as number | undefined) ?? 0, leadDays: (s.color_lead_days as number | undefined) ?? DEFAULT_COLOR_LEAD_DAYS }
-            : null
-        }
+        // 생화 안내 팝업의 색감 조건 — 원하는 색 주문은 오늘 꽃 색상 기능과 관계없이
+        colorRule={{ minPrice: (s.color_min_price as number | undefined) ?? 0, leadDays: (s.color_lead_days as number | undefined) ?? DEFAULT_COLOR_LEAD_DAYS }}
         // 색을 고르지 않는 상품 (시즌·바로 구매) — 이것만 담았으면 색감 조건 카드를 뺀다
         noColorProductIds={menu.products.filter((p) => p.seasons?.length || p.instant).map((p) => p.id)}
       />

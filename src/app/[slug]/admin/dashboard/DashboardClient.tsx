@@ -195,7 +195,7 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
   // ── 예약 실시간 반영 — 새 예약(플로에이드 주문·네이버 메일 예약)·취소가 새로고침 없이 바로 보이게 ──
   const monthRef = useRef(reservationMonth);
   monthRef.current = reservationMonth;
-  const [liveToast, setLiveToast] = useState<string | null>(null);
+  const [liveToast, setLiveToast] = useState<{ text: string; tab: Tab } | null>(null);
   // 확인하지 않은 네이버 예약 (메일로 자동으로 들어온 새 예약·취소) — 열어 볼 때까지 예약 관리 탭에 빨간 숫자·목록 위 안내
   const [naverUnchecked, setNaverUnchecked] = useState<Reservation[]>([]);
   const naverUncheckedIds = useRef(new Set<string>());
@@ -268,9 +268,33 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
           if (!fromOutside) return;
           const when = `${row.desired_date ? Number(row.desired_date.slice(5, 7)) + "/" + Number(row.desired_date.slice(8, 10)) : ""}${row.desired_time ? ` ${row.desired_time}` : ""}`;
           if (payload.eventType === "INSERT") {
-            setLiveToast(`${row.naver_booking_id ? "네이버 예약" : "새 예약"}이 들어왔어요 · ${row.orderer_name ?? ""} · ${when}`);
+            setLiveToast({ text: `${row.naver_booking_id ? "네이버 예약" : "새 예약"}이 들어왔어요 · ${row.orderer_name ?? ""} · ${when}`, tab: "reservations" });
           } else if (payload.eventType === "UPDATE" && row.status === "취소" && row.naver_booking_id && (payload.old as { status?: string } | null)?.status !== "취소") {
-            setLiveToast(`네이버 예약이 취소됐어요 · ${row.orderer_name ?? ""} · ${when}`);
+            setLiveToast({ text: `네이버 예약이 취소됐어요 · ${row.orderer_name ?? ""} · ${when}`, tab: "reservations" });
+          }
+        },
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companyId]);
+  // 문의 — 새로 오거나 바뀌면 문의 관리·알림 종을 다시 불러온다 (새로고침 없이)
+  // 손님이 연락처를 남겨 사장님께 넘어온 순간(forwarded)에만 알림을 띄운다 (AI가 답한 문의는 목록만 갱신)
+  const [inquiriesVersion, setInquiriesVersion] = useState(0);
+  const inquiryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    const channel = supabase
+      .channel(`inquiries-${companyId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "store_inquiries", filter: `company_id=eq.${companyId}` },
+        (payload) => {
+          if (inquiryTimer.current) clearTimeout(inquiryTimer.current);
+          inquiryTimer.current = setTimeout(() => setInquiriesVersion((v) => v + 1), 500);
+          const row = payload.new as { status?: string; customer_name?: string | null; question?: string | null; forwarded_at?: string | null } | null;
+          // 방금 넘어온 문의만 (오래된 문의의 개인정보 정리 같은 변경은 알리지 않는다)
+          if (payload.eventType === "UPDATE" && row?.status === "forwarded" && row.forwarded_at && Date.now() - new Date(row.forwarded_at).getTime() < 5 * 60 * 1000) {
+            setLiveToast({ text: `새 문의가 들어왔어요 · ${row.customer_name ?? ""}${row.question ? ` · ${row.question}` : ""}`, tab: "inquiries" });
           }
         },
       )
@@ -376,15 +400,15 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
 
   return (
     <div className="min-h-screen bg-gray-100 flex flex-col" style={themeVars as React.CSSProperties}>
-      {/* 실시간 예약 알림 — 누르면 예약 관리로 */}
+      {/* 실시간 알림 — 누르면 예약 관리·문의 관리로 */}
       {liveToast && (
         <button
           type="button"
-          onClick={() => { setLiveToast(null); goTab("reservations"); }}
+          onClick={() => { setLiveToast(null); goTab(liveToast.tab); }}
           className="fixed top-4 left-1/2 -translate-x-1/2 z-[70] max-w-[92vw] px-4 py-3 rounded-2xl bg-gray-900 text-white text-sm shadow-lg flex items-center gap-2"
         >
           <span className="w-2 h-2 rounded-full bg-gold-400 shrink-0" />
-          <span className="truncate">{liveToast}</span>
+          <span className="truncate">{liveToast.text}</span>
         </button>
       )}
       <header className="border-b border-gray-200 bg-white shrink-0 sticky top-0 z-40">
@@ -405,6 +429,7 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
               }}
               onOpenPlan={() => goTab("plan")}
               onOpenInquiries={() => goTab("inquiries")}
+              inquiriesVersion={inquiriesVersion}
             />
           )}
         </div>
@@ -618,7 +643,7 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
           {/* 문의 관리 — 손님 '궁금한 게 있어요' 문의 · AI 답변 · Q&A */}
           {visitedTabs.has("inquiries") && (
             <div className={activeTab === "inquiries" ? "" : "hidden"}>
-              <InquiriesTab companyId={companyId} />
+              <InquiriesTab companyId={companyId} refreshKey={inquiriesVersion} onChanged={() => setInquiriesVersion((v) => v + 1)} />
             </div>
           )}
 

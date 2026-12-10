@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { productTypeSummary } from "@/lib/solapi";
 import { cancelTossPayment, cartItemsTotal, isPastPickup, isValidDeliveryPart, loadClosedSeasons, loadCompanyProducts, loadOptionPrices, productUnitPrice, stockProblem, takeStock } from "@/lib/orderPricing";
-import { isValidPreparedColor, preparedColorToSave } from "@/lib/todayColors";
+import { DEFAULT_COLOR_LEAD_DAYS, isNearColorDate, isValidPreparedColor, preparedColorToSave } from "@/lib/todayColors";
 import { parsePaymentChoice } from "@/lib/payment";
 import { isAfterHoursPickup, isUnattendedPickup, readUnattended, UNATTENDED_OFF, type Unattended } from "@/lib/afterHours";
 import type { BusinessHours, DateOverrides } from "@/lib/businessHours";
@@ -110,14 +110,18 @@ export async function POST(request: NextRequest) {
     let pickupHours: { business_hours?: unknown; date_overrides?: unknown } = {};
     // 색 맞춤 최소 금액 (상품 금액이 이보다 작으면 고른 색 대신 '사장님께 맡길게요'로 저장)
     let colorMinPrice = 0;
+    // 고른 색을 그대로 받을 최소 금액 (가까운 날은 0)
+    let colorPickMinPrice = 0;
     if (companyId && body.desiredDate) {
       // 매장 설정은 서버 키로 읽는다 (손님 키로는 매장 설정을 읽을 수 없다)
       const { data: settingsRow } = await adminClient
         .from("company_settings")
-        .select("closed_dates, business_hours, date_overrides, color_min_price, after_hours_enabled, after_hours_start, after_hours_end")
+        .select("closed_dates, business_hours, date_overrides, color_min_price, color_lead_days, after_hours_enabled, after_hours_start, after_hours_end")
         .eq("company_id", companyId)
         .single();
       colorMinPrice = (settingsRow?.color_min_price as number | null) ?? 0;
+      // 가까운 날(색 맞춤 가능 일수 안쪽)은 오늘 색 중에서 고르는 거라 최소 금액과 관계없다
+      colorPickMinPrice = isNearColorDate((settingsRow?.color_lead_days as number | null) ?? DEFAULT_COLOR_LEAD_DAYS, body.desiredDate) ? 0 : colorMinPrice;
       unattended = readUnattended((settingsRow ?? {}) as Record<string, unknown>);
       pickupHours = settingsRow ?? {};
       const closedDates = (settingsRow?.closed_dates as string[] | null) ?? [];
@@ -283,7 +287,7 @@ export async function POST(request: NextRequest) {
       // 오늘 있는 색으로 준비하는 주문 — 손님이 고른 색 (정해진 값만, 고른 주문에만 넣는다)
       // 최소 금액보다 작은 주문이면 '사장님께 맡길게요'로 (상품 금액 기준 — 추가 옵션·배송비 제외)
       ...(isValidPreparedColor(preparedColor)
-        ? { prepared_color: preparedColorToSave(preparedColor, colorMinPrice, items.reduce((s, i) => s + productUnitPrice(dbProducts.get(i.productId)!, i.options)!.unit * i.quantity, 0)) }
+        ? { prepared_color: preparedColorToSave(preparedColor, colorPickMinPrice, items.reduce((s, i) => s + productUnitPrice(dbProducts.get(i.productId)!, i.options)!.unit * i.quantity, 0)) }
         : {}),
       // 무통장 입금 주문만 결제 방법·현금영수증을 남긴다 (비어 있으면 카드 결제)
       ...(isTransfer ? { payment_method: "transfer", cash_receipt_type: payment.receiptType, cash_receipt_number: payment.receiptNumber } : {}),

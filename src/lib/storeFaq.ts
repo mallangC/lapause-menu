@@ -102,7 +102,7 @@ export function colorRuleText(o: { leadDays: number; minPrice: number; todayColo
   const far = `${price}주문하시면 원하시는 색감으로 준비해 드려요.`;
   if (o.leadDays <= 0) return { near: null, far, general: far };
   const near = o.todayColors.length > 0
-    ? `오늘 매장에 있는 꽃 색은 ${o.todayColors.join(", ")}이에요. ${price}주문하시면 이 색 중에서 고르실 수 있어요.`
+    ? `오늘 매장에 있는 꽃 색은 ${o.todayColors.join(", ")}이에요. 이 색 중에서 고르실 수 있어요.`
     : COLOR_NOT_PICKABLE;
   const general = `받으실 날 ${o.leadDays}일 전까지 ${price}주문하시면 원하시는 색감으로 준비해 드려요. ${o.todayColors.length > 0 ? "그보다 가까운 날은 그날 매장에 있는 꽃 색 안에서 고르실 수 있어요." : "그보다 가까운 날은 매장에 준비된 꽃으로 예쁘게 만들어 드려요."}`;
   return { near, far, general };

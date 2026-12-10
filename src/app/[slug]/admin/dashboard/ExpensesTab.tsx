@@ -6,7 +6,7 @@ import InfoTip from "@/components/InfoTip";
 import { formatMoney, formatPhone, parseMoney, parsePhone } from "@/lib/format";
 
 // 지출 관리 — 꽃시장·농장 등에서 산 내역(지출 내역)과 거래처(거래처 관리)
-// 표: expenses · expense_vendors · expense_vendor_stats (supabase/migrations/20261210a_expenses.sql)
+// 표: expenses · expense_vendors · expense_vendor_stats (supabase/migrations/2026-12/20261210a_expenses.sql)
 
 export const EXPENSE_CATEGORIES = ["꽃&그린", "식물", "화병&화기", "부자재", "공과금", "기타"] as const;
 type Category = (typeof EXPENSE_CATEGORIES)[number];

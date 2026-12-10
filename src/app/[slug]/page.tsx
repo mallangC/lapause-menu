@@ -7,7 +7,7 @@ import StoreWelcomeClient from "./StoreWelcomeClient";
 import { formatPhone } from "@/lib/format";
 import { normalizeSizeConfig } from "@/lib/sizeTiers";
 import { storeProductTypes } from "@/lib/productTypes";
-import { DEFAULT_COLOR_LEAD_DAYS, isTodayColorsEnabled, todayColorsFor } from "@/lib/todayColors";
+import { DEFAULT_COLOR_LEAD_DAYS, todayColorsFor } from "@/lib/todayColors";
 import { readAfterHours, readUnattended } from "@/lib/afterHours";
 import { STORE_FAQ_ENABLED } from "@/lib/storeFaq";
 import type { Metadata } from "next";
@@ -90,8 +90,8 @@ export default async function StoreWelcomePage({ params, searchParams }: Props) 
       photoPoolProducts={photoPoolProducts}
       // 크기 기준 (기본 + 유형별) — 대화에서 고른 형태에 맞춰 쓴다
       sizeConfig={normalizeSizeConfig(s.size_tiers)}
-      // 색 맞춤 최소 금액 — 예산 칸 위 안내 (오늘 꽃 색상 기능을 끈 매장은 색을 고르지 않으니 안내도 없음)
-      colorMinPrice={isTodayColorsEnabled(s as { today_colors_enabled?: boolean | null }) ? ((s.color_min_price as number | undefined) ?? 0) : 0}
+      // 색 맞춤 최소 금액 — 예산 칸 위 안내 (원하는 색 주문은 오늘 꽃 색상 기능과 관계없이)
+      colorMinPrice={(s.color_min_price as number | undefined) ?? 0}
       // 사진 주문 최소 금액 — 같은 '색·사진 맞춤 최소 금액' (오늘 꽃 색상 기능과 관계없이)
       photoMinPrice={(s.color_min_price as number | undefined) ?? 0}
       // 형태 질문의 답 — 매장 유형 중 손님에게 보이는 것
@@ -142,7 +142,7 @@ export default async function StoreWelcomePage({ params, searchParams }: Props) 
       // 직접 물어보기 — AI 답변 · 못 답하면 사장님에게 (/api/inquiry/*)
       inquiry={STORE_FAQ_ENABLED}
       faq={!STORE_FAQ_ENABLED ? undefined : {
-        colorPickEnabled: isTodayColorsEnabled(s as { today_colors_enabled?: boolean | null }),
+        colorPickEnabled: true,
         colorMinPrice: (s.color_min_price as number | undefined) ?? 0,
         colorLeadDays: (s.color_lead_days as number | undefined) ?? DEFAULT_COLOR_LEAD_DAYS,
         todayColors: todayColorsFor(s as { today_colors?: string[]; today_colors_date?: string }),
@@ -179,7 +179,7 @@ export default async function StoreWelcomePage({ params, searchParams }: Props) 
               preservativePrice: (s.preservative_price as number) ?? 500,
               todayColors: todayColorsFor(s as { today_colors?: string[]; today_colors_date?: string }),
               colorLeadDays: (s.color_lead_days as number | undefined) ?? DEFAULT_COLOR_LEAD_DAYS,
-              colorPickEnabled: isTodayColorsEnabled(s as { today_colors_enabled?: boolean | null }),
+              colorPickEnabled: true,
               colorMinPrice: (s.color_min_price as number | undefined) ?? 0,
               afterHours: readAfterHours(s),
               // 무통장 입금 — 매장 계좌(은행·계좌번호·예금주)가 모두 등록돼 있어야 받는다

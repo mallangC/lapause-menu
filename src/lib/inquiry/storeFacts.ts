@@ -1,9 +1,9 @@
 import { dateKey, resolveDayHours, type BusinessHours, type DateOverrides } from "@/lib/businessHours";
 import { leadHoursFor } from "@/lib/productTypes";
 import { labeledRanges, pickupSlots, spokenTime } from "@/lib/pickupTimes";
-import { COLOR_NOT_PICKABLE, colorRuleText, deliveryFeeLines } from "@/lib/storeFaq";
+import { colorRuleText, deliveryFeeLines } from "@/lib/storeFaq";
 import { formatPhone } from "@/lib/format";
-import { DEFAULT_COLOR_LEAD_DAYS, isTodayColorsEnabled, todayColorsFor } from "@/lib/todayColors";
+import { DEFAULT_COLOR_LEAD_DAYS, todayColorsFor } from "@/lib/todayColors";
 import { afterHoursSlots, readAfterHours } from "@/lib/afterHours";
 
 // 문의 AI 답변용 — '현재 매장 설정'을 AI가 그대로 옮겨 말할 수 있는 문장으로
@@ -189,12 +189,11 @@ export function buildStoreFacts({ companyName, phone, settings: s, products }: S
   lines.push(`쇼핑백: ${s.shopping_bag_enabled ? `가능 (${Number(s.shopping_bag_price ?? 0).toLocaleString("ko-KR")}원)` : "안 함"}`);
   // 꽃 색 지정 — 주문 화면 colorPickMode와 같은 규칙
   // · 받는 날이 N일보다 가까우면: 사장님이 알려준 '오늘 꽃 색상' 안에서만 (안 알려줬으면 색 선택 없음)
-  // · N일 이상 남았으면: 원하는 색감으로 준비 · 최소 금액은 날짜와 상관없이 항상
+  // · N일 이상 남았으면: 원하는 색감으로 준비 · 최소 금액은 이쪽에만 (가까운 날 오늘 색은 금액과 관계없이)
   lines.push("\n[꽃 색 지정 — 색을 고를 수 있는지 물으면 이것으로, 받는 날에 맞는 줄을 쓰세요]");
   // 문장은 첫 화면 '꽃 색 지정' 버튼과 같은 함수(colorRuleText)로 — 버튼과 AI 답이 같게
-  if (!isTodayColorsEnabled(s)) {
-    lines.push(`모든 날짜: ${COLOR_NOT_PICKABLE} (이 매장은 오늘 들어온 꽃 색을 알려 두지 않아요 — 어떤 색이 매장에 있는지 없는지 말하지 마세요)`);
-  } else {
+  // 원하는 색 주문은 '오늘 꽃 색상' 기능과 관계없다 — 기능을 끈 매장은 오늘 색이 비어 가까운 날만 색 선택 없음
+  {
     const leadDays = typeof s.color_lead_days === "number" ? s.color_lead_days : DEFAULT_COLOR_LEAD_DAYS;
     const rule = colorRuleText({ leadDays, minPrice: typeof s.color_min_price === "number" ? s.color_min_price : 0, todayColors: todayColorsFor(s) });
     if (rule.near) {
