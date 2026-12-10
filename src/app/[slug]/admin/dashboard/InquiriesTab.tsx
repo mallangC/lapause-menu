@@ -15,7 +15,7 @@ interface Inquiry {
   id: string;
   question: string | null;
   ai_parts: Part[];
-  status: "ai_answered" | "needs_owner" | "forwarded" | "answered" | "off_topic";
+  status: "ai_answered" | "needs_owner" | "forwarded" | "answered" | "dismissed" | "off_topic";
   customer_name: string | null;
   customer_phone: string | null;
   customer_email: string | null;
@@ -27,7 +27,7 @@ interface Inquiry {
 }
 interface Qa { id: string; question: string; answer: string; updated_at: string }
 
-type Filter = "waiting" | "ai" | "all" | "qa";
+type Filter = "waiting" | "ai" | "dismissed" | "all" | "qa";
 
 const fmtTime = (iso: string) =>
   new Date(iso).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
@@ -81,7 +81,9 @@ export default function InquiriesTab({ companyId }: { companyId: string }) {
 
   const waiting = (items ?? []).filter((i) => i.status === "forwarded");
   const aiAnswered = (items ?? []).filter((i) => i.status === "ai_answered" || i.status === "needs_owner");
-  const shown = filter === "waiting" ? waiting : filter === "ai" ? aiAnswered : (items ?? []).filter((i) => i.status !== "off_topic");
+  // 답변 안 함 — 사장님이 답하지 않기로 한 문의 (전화로 해결·장난 문의 등). 답변 대기에서 빠진다
+  const dismissed = (items ?? []).filter((i) => i.status === "dismissed");
+  const shown = filter === "waiting" ? waiting : filter === "ai" ? aiAnswered : filter === "dismissed" ? dismissed : (items ?? []).filter((i) => i.status !== "off_topic");
 
   return (
     <div className="space-y-4">
@@ -100,6 +102,7 @@ export default function InquiriesTab({ companyId }: { companyId: string }) {
             ["waiting", "답변 대기", waiting.length],
             ["ai", "AI가 답한 문의", aiAnswered.length],
             ["all", "전체", null],
+            ["dismissed", "답변 안 함", dismissed.length],
             ["qa", "저장된 Q&A", qa.length],
           ] as [Filter, string, number | null][]).map(([k, label, n]) => (
             <button
@@ -135,7 +138,7 @@ export default function InquiriesTab({ companyId }: { companyId: string }) {
           ) : filter === "qa" ? (
             <QaList qa={qa} onChange={setQa} />
           ) : shown.length === 0 ? (
-            <p className="text-sm text-gray-400 py-8 text-center">{filter === "waiting" ? "답변을 기다리는 문의가 없어요." : "아직 문의가 없어요."}</p>
+            <p className="text-sm text-gray-400 py-8 text-center">{filter === "waiting" ? "답변을 기다리는 문의가 없어요." : filter === "dismissed" ? "답변 안 함으로 둔 문의가 없어요." : "아직 문의가 없어요."}</p>
           ) : (
             <ul className="divide-y divide-gray-100">
               {shown.map((i) => (
@@ -162,6 +165,7 @@ function StatusBadges({ item: i }: { item: Inquiry }) {
   const badges: [string, string][] = [];
   if (i.status === "forwarded") badges.push(["답변 대기", "bg-red-50 text-red-600"]);
   else if (i.status === "answered") badges.push(["답변 완료", "bg-emerald-50 text-emerald-700"]);
+  else if (i.status === "dismissed") badges.push(["답변 안 함", "bg-gray-100 text-gray-500"]);
   else if (i.status === "ai_answered") badges.push(["AI 답변", "bg-gold-500/10 text-gold-600"]);
   else if (i.status === "off_topic") badges.push(["관련 없는 질문", "bg-gray-100 text-gray-400"]);
   else {
@@ -205,6 +209,23 @@ function InquiryCard({ item: i, open, onToggle, onSaved, onQaAdded }: { item: In
     if (!res.ok) { setMsg(data.error ?? "보내지 못했어요."); return; }
     setMsg(`${data.notified ? "손님에게 답변 도착 알림을 보냈어요." : "답변을 저장했어요."}${data.qaSaved ? " Q&A에도 저장했어요." : ""}`);
     setWriting(false);
+    onSaved();
+  };
+
+  // 답변 안 함 ↔ 다시 답변 대기로
+  const dismiss = async (undo: boolean) => {
+    if (busy) return;
+    if (!undo && !window.confirm("이 문의를 '답변 안 함'으로 둘까요?\n손님에게는 아무 알림도 가지 않고, 답변 대기 목록에서 빠져요.")) return;
+    setBusy(true);
+    setMsg(null);
+    const res = await fetch("/api/inquiry/dismiss", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: i.id, undo }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) { setMsg(data.error ?? "저장하지 못했어요."); return; }
     onSaved();
   };
 
@@ -306,6 +327,7 @@ function InquiryCard({ item: i, open, onToggle, onSaved, onQaAdded }: { item: In
                   <p className="text-sm text-gray-700 whitespace-pre-line break-keep">{i.owner_answer}</p>
                 </>
               )}
+              <div className="flex items-center gap-4">
               <button
                 type="button"
                 onClick={() => { setAnswer(i.owner_answer ?? ""); setWriting(true); setMsg(null); }}
@@ -313,6 +335,12 @@ function InquiryCard({ item: i, open, onToggle, onSaved, onQaAdded }: { item: In
               >
                 {i.status === "answered" ? "답변 고치기" : "답변 작성하기"}
               </button>
+              {i.status === "forwarded" && (
+                <button type="button" onClick={() => dismiss(false)} disabled={busy} className="text-sm text-gray-400 underline underline-offset-2">
+                  답변 안 함
+                </button>
+              )}
+              </div>
             </>
           ) : (
             <>
@@ -337,6 +365,17 @@ function InquiryCard({ item: i, open, onToggle, onSaved, onQaAdded }: { item: In
               </div>
               {i.status === "answered" && <p className="text-xs text-gray-400">고친 답은 손님 답변 보기 링크에 바로 반영돼요. 알림은 다시 가지 않아요.</p>}
             </>
+          )}
+        </div>
+      )}
+      {/* 답변 안 함으로 둔 문의 — 되돌리기 */}
+      {i.status === "dismissed" && (
+        <div className="mt-4 ml-[34px] pt-3 border-t border-dashed border-gray-200 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p className="text-sm text-gray-500">답변하지 않기로 한 문의예요.</p>
+          {!i.pii_deleted_at && (
+            <button type="button" onClick={() => dismiss(true)} disabled={busy} className="text-sm text-gold-600 underline underline-offset-2">
+              다시 답변 대기로
+            </button>
           )}
         </div>
       )}

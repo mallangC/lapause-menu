@@ -24,7 +24,7 @@ export async function inquiryAttribution(
     .order("created_at", { ascending: false })
     .limit(20);
   const rows = (data ?? []) as { id: string; status: string; ai_parts: { answer?: string }[] | null }[];
-  const owner = rows.find((r) => r.status === "forwarded" || r.status === "answered");
+  const owner = rows.find((r) => r.status === "forwarded" || r.status === "answered" || r.status === "dismissed");
   if (owner) return { inquiry_via: "owner", inquiry_id: owner.id };
   const ai = rows.find((r) => (r.status === "ai_answered" || r.status === "needs_owner") && (r.ai_parts ?? []).some((p) => p.answer));
   if (ai) return { inquiry_via: "ai", inquiry_id: ai.id };

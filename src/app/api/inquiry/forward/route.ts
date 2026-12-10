@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
     .eq("id", body.id)
     .maybeSingle();
   if (!inq || inq.client_key !== clientKey) return NextResponse.json({ error: "문의를 찾을 수 없어요." }, { status: 404 });
-  if (inq.status === "forwarded" || inq.status === "answered") return NextResponse.json({ ok: true });
+  if (inq.status === "forwarded" || inq.status === "answered" || inq.status === "dismissed") return NextResponse.json({ ok: true });
 
   const token = crypto.randomUUID().replace(/-/g, "");
   const { error } = await db

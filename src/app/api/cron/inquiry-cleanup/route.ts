@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
 
   // 하루 최대 500건씩 (남으면 다음 날 이어서)
   const lists = await Promise.all([
-    db.from("store_inquiries").select(cols).is("pii_deleted_at", null).eq("status", "answered").lt("answered_at", cut30).limit(500),
+    db.from("store_inquiries").select(cols).is("pii_deleted_at", null).in("status", ["answered", "dismissed"]).lt("answered_at", cut30).limit(500),
     db.from("store_inquiries").select(cols).is("pii_deleted_at", null).in("status", ["ai_answered", "needs_owner", "off_topic"]).lt("created_at", cut30).limit(500),
     db.from("store_inquiries").select(cols).is("pii_deleted_at", null).eq("status", "forwarded").lt("forwarded_at", cut60).limit(500),
   ]);
