@@ -6,6 +6,7 @@ import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
 import { resizeToWebp } from "@/lib/imageThumb";
 import { RESERVED_SLUGS } from "@/lib/constants";
+import { gaEvent } from "@/components/GoogleAnalytics";
 
 type SlugStatus = "idle" | "checking" | "available" | "taken" | "reserved";
 
@@ -153,6 +154,8 @@ export default function SetupForm({ initialOwnerName = "", initialOwnerPhone = "
       return;
     }
 
+    // 구글 애널리틱스 — 처음 매장을 등록했을 때 (무료 체험 시작 · 이메일·구글·카카오 가입 모두)
+    if (wasPending) await gaEvent("store_created");
     // 처음 설정이면 온보딩으로, 이미 설정돼 있던 매장이면 대시보드로
     router.push(wasPending ? `/${slug}/admin/onboarding` : `/${slug}/admin/dashboard`);
   };

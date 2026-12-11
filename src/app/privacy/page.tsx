@@ -22,7 +22,7 @@ export default function PrivacyPage() {
         <div>
           <p className="text-xs font-semibold tracking-[0.2em] text-gold-500 uppercase mb-3">Privacy Policy</p>
           <h1 className="text-2xl font-light text-gray-900 mb-2">개인정보처리방침</h1>
-          <p className="text-sm text-gray-400">최종 업데이트: 2026년 12월 9일</p>
+          <p className="text-sm text-gray-400">최종 업데이트: 2026년 12월 11일</p>
         </div>
 
         <div className="bg-white border-t border-b border-beige-200 text-sm text-gray-600 leading-relaxed">
@@ -172,7 +172,20 @@ export default function PrivacyPage() {
           </section>
 
           <section className="p-6 border-b border-beige-100 space-y-3">
-            <h2 className="font-semibold text-gray-900 text-base">9. 개인정보 보호책임자</h2>
+            <h2 className="font-semibold text-gray-900 text-base">9. 자동 수집 장치(쿠키)의 설치·운영 및 거부</h2>
+            <p>당사는 서비스 소개·가입 화면의 이용 현황을 파악하기 위해 구글 애널리틱스(Google Analytics)를 사용합니다. 구글 애널리틱스는 쿠키를 이용해 아래 정보를 수집하며, 이름·연락처 등 개인을 바로 알아볼 수 있는 정보는 보내지 않습니다.</p>
+            <ul className="list-disc list-inside space-y-1 text-gray-500 pl-2">
+              <li>수집 항목: 방문한 화면, 방문 일시, 유입 경로(검색·광고·외부 링크 등), 기기·브라우저 종류, 대략적인 지역, 가입·매장 등록 여부</li>
+              <li>수집 화면: Flo.Aide 첫 화면, 요금제·안내·공지·가입·로그인 화면 (꽃집 메뉴판·주문 화면과 사장님 관리 화면에서는 수집하지 않습니다)</li>
+              <li>이용 목적: 방문 경로와 이용 현황을 분석해 서비스 소개와 홍보를 개선</li>
+              <li>보유 기간: 구글 애널리틱스 설정에 따라 최대 14개월 보관 후 삭제</li>
+            </ul>
+            <p>쿠키 저장을 원하지 않으면 브라우저 설정에서 쿠키를 차단하거나, Google 애널리틱스 차단 브라우저 부가기능(tools.google.com/dlpage/gaoptout)을 설치해 수집을 거부할 수 있습니다. 쿠키를 차단해도 서비스 이용에는 제한이 없습니다.</p>
+            <p className="text-gray-400 text-xs">구글 애널리틱스로 수집된 정보는 Google LLC가 미국 등 Google 데이터센터 소재 국가에서 처리합니다.</p>
+          </section>
+
+          <section className="p-6 border-b border-beige-100 space-y-3">
+            <h2 className="font-semibold text-gray-900 text-base">10. 개인정보 보호책임자</h2>
             <div className="bg-beige-50 rounded-xl p-4 text-xs text-gray-500 space-y-1">
               <p><span className="font-medium text-gray-700">서비스명:</span> Flo.Aide</p>
               <p><span className="font-medium text-gray-700">담당자:</span> 최경재</p>
@@ -181,7 +194,7 @@ export default function PrivacyPage() {
           </section>
 
           <section className="p-6 space-y-3">
-            <h2 className="font-semibold text-gray-900 text-base">10. 개인정보처리방침 변경</h2>
+            <h2 className="font-semibold text-gray-900 text-base">11. 개인정보처리방침 변경</h2>
             <p>본 방침은 법령·정책 변경에 따라 수정될 수 있으며 변경 시 본 페이지를 통해 공지합니다.</p>
           </section>
 

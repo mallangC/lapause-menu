@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import GoogleAnalytics from "@/components/GoogleAnalytics";
 
 export const metadata: Metadata = {
   title: "Flo.Aide | 플로에이드 - 꽃집 전자 메뉴 & 예약 서비스",
@@ -35,6 +36,7 @@ export default function RootLayout({
     <html lang="ko">
       <body className="antialiased overflow-x-hidden">
         {children}
+        <GoogleAnalytics />
       </body>
     </html>
   );

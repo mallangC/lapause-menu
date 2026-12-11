@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import FloAideFooter from "@/components/FloAideFooter";
+import { gaEvent } from "@/components/GoogleAnalytics";
 
 export default function SignupForm() {
   const router = useRouter();
@@ -39,6 +40,8 @@ export default function SignupForm() {
       return;
     }
 
+    // 구글 애널리틱스 — 이메일 가입 (매장 등록은 /setup 에서 따로 센다)
+    await gaEvent("sign_up", { method: "email" });
     router.push(`/signup/verify?email=${encodeURIComponent(email)}`);
   };
 
