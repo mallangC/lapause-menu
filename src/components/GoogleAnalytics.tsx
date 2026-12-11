@@ -14,6 +14,21 @@ export const GTM_ID = "GTM-MKPSJ5VZ";
 /** 기록하는 화면 — 주소 첫 칸 (""는 첫 화면) */
 const TRACKED = new Set(["", "signup", "setup", "login", "plan", "guide", "preview", "announcements", "notice", "privacy", "terms", "refund", "forgot-password", "reset-password"]);
 
+// 운영자(우리) 방문은 빼기 — 브라우저에 표시를 남긴다 (IP는 휴대폰에서 계속 바뀌어 쓰지 않음)
+// · 운영자 화면(/admin/dashboard — 운영자만 열린다)이 열린 브라우저는 그 뒤로 집계하지 않는다
+// · 운영자 로그인을 안 하는 기기는 주소에 ?ga=off 를 붙여 한 번 들어오면 빠진다 (?ga=on 으로 다시 켠다)
+const OPT_OUT_KEY = "flo_ga_off";
+function optedOut(pathname: string): boolean {
+  try {
+    const q = new URLSearchParams(window.location.search).get("ga");
+    if (q === "on") localStorage.removeItem(OPT_OUT_KEY);
+    if (q === "off" || pathname.startsWith("/admin/dashboard")) localStorage.setItem(OPT_OUT_KEY, "1");
+    return localStorage.getItem(OPT_OUT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 function tracked(pathname: string) {
   // 미리보기 안의 사장님 화면 예시도 소개 화면이라 센다 (/preview/owner …)
   return TRACKED.has(pathname.split("/")[1] ?? "");
@@ -48,14 +63,16 @@ export function gaEvent(name: string, params?: Record<string, unknown>): Promise
 
 export default function GoogleAnalytics() {
   const pathname = usePathname() ?? "/";
-  const on = tracked(pathname);
+  const pageOn = tracked(pathname);
   // 한 번 기록하는 화면에 들어오면 불러 둔다 (그 뒤 꺼 둔 화면으로 가면 보내기만 멈춘다)
-  const [load, setLoad] = useState(on);
+  // 처음 그릴 때는 불러오지 않고, 브라우저에서 운영자 표시를 확인한 뒤에 정한다
+  const [load, setLoad] = useState(false);
   useEffect(() => {
     if (!GTM_ID) return;
+    const on = pageOn && !optedOut(pathname);
     if (on) setLoad(true);
     setAnalyticsDisabled(!on);
-  }, [on]);
+  }, [pageOn, pathname]);
 
   if (!GTM_ID || !load) return null;
   return (
