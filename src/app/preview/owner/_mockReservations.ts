@@ -340,6 +340,23 @@ function makeNaverMocks(): Reservation[] {
       requests: "네이버 결제: 신용카드",
       naver_booking_id: "1412900002",
     },
+    // 네이버 변경 메일로 날짜·시간이 자동으로 바뀐 예약 (확인 전) — 알림 종에 '변경됨'
+    {
+      ...base,
+      id: "naver-3",
+      created_at: new Date(2026, 10, 8, 20, 5).toISOString(),
+      status: "준비중",
+      orderer_name: "김*희",
+      orderer_phone: "",
+      items: [item(p2)],
+      final_price: p2.price,
+      cancel_reason: null,
+      desired_date: "2026-11-15",
+      desired_time: "16:00",
+      requests: "네이버 결제: 네이버페이",
+      naver_booking_id: "1412850003",
+      naver_change_note: "11/14 13:00 → 11/15 16:00",
+    },
     // 링크결제 완료 (확인 전) — 알림 종에 '결제 완료'로 보인다. 확인하면 미뤄 둔 사장님 알림톡이 안 간다
     {
       ...base,
@@ -364,7 +381,7 @@ function makeNaverMocks(): Reservation[] {
   ] as Reservation[];
 }
 
-/** 9~12월 목업 예약 전체 (오늘 = 2026-11-10 고정) + 확인 전 네이버 예약 2건 · 링크결제 1건 */
+/** 9~12월 목업 예약 전체 (오늘 = 2026-11-10 고정) + 확인 전 네이버 예약 3건(새 예약·취소·변경) · 링크결제 1건 */
 export function makeMockReservations(): Reservation[] {
   return [...[9, 10, 11, 12].flatMap((m) => makeMonth(2026, m, PREVIEW_TODAY_STR)), ...makeNaverMocks()];
 }

@@ -6,9 +6,11 @@ import { parseNaverMail } from "@/lib/naverMail";
 // 네이버 예약 메일 처리 (서버 전용) — 메일 받기(/api/naver-mail)와 '다시 읽기'(/api/naver-mail/retry)가 함께 쓴다
 // · 예약 확정 → 예약 추가 (채널 네이버 · 준비중 · 연락처 없음 · 손님 알림톡 없음 · 정산 제외)
 // · 고객 취소 → 같은 예약번호의 예약을 취소 (환불은 네이버가 이미 했다)
-// · 그 외·처리 못 함 → '확인이 필요한 네이버 메일' (inboxId가 있으면 그 칸의 사유만 바꾼다)
+// · 고객 변경 → 같은 예약번호의 예약 날짜·시간을 바꾼다
+// · 확정·취소·변경이 아닌 메일(입금 대기·변경 안내 등) → 할 일이 없어 그냥 넘긴다 (보관·운영자 알림 없음)
+// · 확정·취소·변경인데 처리 못 함 → '확인이 필요한 네이버 메일' (inboxId가 있으면 그 칸의 사유만 바꾼다)
 
-export type NaverMailResult = { ok: true; created?: boolean; cancelled?: boolean; duplicate?: boolean; already?: boolean; kept?: string };
+export type NaverMailResult = { ok: true; created?: boolean; cancelled?: boolean; changed?: boolean; duplicate?: boolean; already?: boolean; skipped?: boolean; kept?: string };
 
 const norm = (s: string) => s.replace(/\s+/g, "");
 
@@ -31,6 +33,12 @@ export async function processNaverMail(db: SupabaseClient<any, any, any>, compan
     console.warn(`[naver-mail] ${companyId} 확인 필요: ${reason}`);
     return { ok: true, kept: reason };
   };
+
+  // 확정·취소·변경이 아닌 메일은 처리할 게 없다 — 보관도 운영자 알림도 없이 넘긴다 (사장님이 '다시 읽기' 한 칸은 그대로 사유만)
+  if (mail.kind === "unknown" && !opts.inboxId) {
+    console.log(`[naver-mail] ${companyId} 확정·취소·변경 메일이 아니라 넘김: ${opts.subject ?? ""}`);
+    return { ok: true, skipped: true };
+  }
 
   // 메일 속 매장 이름이 이 주소의 매장과 다르면 (주소를 잘못 넣은 경우 등) 바로 넣지 않는다
   const { data: company } = await db.from("companies").select("name").eq("id", companyId).single();
@@ -113,5 +121,28 @@ export async function processNaverMail(db: SupabaseClient<any, any, any>, compan
     return { ok: true, cancelled: true };
   }
 
-  return keep("예약 확정·취소 메일이 아니에요");
+  if (mail.kind === "change") {
+    if (!mail.bookingId || !mail.date) return keep("변경 메일의 예약번호나 이용일시를 읽지 못했어요");
+    const { data: r } = await db.from("reservations").select("id, status, desired_date, desired_time").eq("company_id", companyId).eq("naver_booking_id", mail.bookingId).maybeSingle();
+    if (!r) return keep(`변경할 예약(예약번호 ${mail.bookingId})을 찾지 못했어요`);
+    if (r.status === "취소") return keep(`취소된 예약(예약번호 ${mail.bookingId})의 변경 메일이에요`);
+    const time = mail.time ?? r.desired_time;
+    const sameTime = (r.desired_time ?? "").slice(0, 5) === (time ?? "").slice(0, 5);
+    if (r.desired_date === mail.date && sameTime) return { ok: true, already: true };
+    // 바뀐 것도 사장님이 확인할 때까지 '확인 필요'
+    // 알림 종에 '변경됨'과 함께 무엇이 바뀌었는지 보여 준다
+    const md = (d: string | null) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : "");
+    const hm = (t: string | null) => (t ? ` ${t.slice(0, 5)}` : "");
+    const note = `${md(r.desired_date)}${hm(r.desired_time)} → ${md(mail.date)}${hm(time)}`;
+    const { error } = await db.from("reservations").update({ desired_date: mail.date, desired_time: time, naver_unchecked: true, naver_change_note: note }).eq("id", r.id);
+    if (error) return keep(`예약을 변경하지 못했어요 (${error.message})`);
+    const reason = "고객 변경 (네이버)";
+    const logs = [];
+    if (r.desired_date !== mail.date) logs.push({ field: "desired_date", oldValue: r.desired_date, newValue: mail.date });
+    if (!sameTime) logs.push({ field: "desired_time", oldValue: r.desired_time, newValue: time });
+    await logReservationChange(logs.map((l) => ({ reservationId: r.id, companyId, actorUserId: null, action: "field_update" as const, reason, ...l })));
+    return { ok: true, changed: true };
+  }
+
+  return keep("예약 확정·취소·변경 메일이 아니에요");
 }

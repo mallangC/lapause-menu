@@ -1,4 +1,4 @@
-// 네이버 예약 알림 메일 읽기 — 예약 확정 / 고객 취소 메일을 예약 정보로 (형식이 정해져 있어 규칙으로 읽는다)
+// 네이버 예약 알림 메일 읽기 — 예약 확정 / 고객 취소 / 고객 변경 메일을 예약 정보로 (형식이 정해져 있어 규칙으로 읽는다)
 // 메일에는 연락처가 없고 이름 가운데가 가려져 있다 (최*재) — 손님 안내는 네이버가 하므로 그대로 저장한다
 
 /** 매장마다 받는 주소의 도메인 — Cloudflare 이메일 라우팅을 켠 도메인과 같아야 한다 */
@@ -16,7 +16,7 @@ export interface NaverMailItem {
 }
 
 export interface NaverMail {
-  kind: "confirm" | "cancel" | "unknown";
+  kind: "confirm" | "cancel" | "change" | "unknown";
   storeName: string | null;
   bookingId: string | null;
   /** 가려진 이름 그대로 (최*재) */
@@ -77,7 +77,7 @@ export function parseNaverMail(raw: string): NaverMail {
     return lines[i + 1] ?? null;
   };
   const all = lines.join("\n");
-  const kind: NaverMail["kind"] = /예약이\s*확정\s*되었습니다/.test(all) ? "confirm" : /예약을\s*취소\s*하셨습니다/.test(all) ? "cancel" : "unknown";
+  const kind: NaverMail["kind"] = /예약이\s*확정\s*되었습니다/.test(all) ? "confirm" : /예약을\s*취소\s*하셨습니다/.test(all) ? "cancel" : /예약을\s*변경\s*하셨습니다/.test(all) ? "change" : "unknown";
 
   // 이용일시 — 2026.12.05.(토) 오후 1:00, 1명
   const when = field("이용일시") ?? "";
@@ -106,7 +106,7 @@ export function parseNaverMail(raw: string): NaverMail {
   }
 
   // 매장 이름 — '새로운 예약이 확정…' / '고객님이 예약을 취소…' 바로 위 줄 (없으면 첫 줄)
-  const headIdx = lines.findIndex((l) => /예약이\s*확정\s*되었습니다|예약을\s*취소\s*하셨습니다/.test(l));
+  const headIdx = lines.findIndex((l) => /예약이\s*확정\s*되었습니다|예약을\s*(취소|변경)\s*하셨습니다/.test(l));
   const storeName = (headIdx > 0 ? lines[headIdx - 1] : lines[0]) ?? null;
   const bookingId = (field("예약번호") ?? "").match(/\d{6,}/)?.[0] ?? null;
   const payStatus = field("결제상태") ?? "";

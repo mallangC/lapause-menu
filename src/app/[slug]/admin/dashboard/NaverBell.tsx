@@ -8,7 +8,7 @@ import type { Reservation } from "./reservations/types";
 import type { CompanySettings } from "./companySettings";
 
 // 위쪽 알림 종 (헤더 오른쪽) — 어느 탭에서든 보인다
-// · 확인하지 않은 네이버 예약 (메일로 자동으로 들어온 새 예약·취소) · 링크결제 완료 (확인하면 미뤄 둔 사장님 알림톡이 안 간다)
+// · 확인하지 않은 네이버 예약 (메일로 자동으로 들어온 새 예약·취소·변경) · 링크결제 완료 (확인하면 미뤄 둔 사장님 알림톡이 안 간다)
 // · 읽지 못한 네이버 메일 (자동으로 처리하지 못한 메일)
 // · 답변 기다리는 문의 (손님이 연락처를 남긴 문의 — 답하면 빠진다)
 // · Flo.Aide 소식 (운영자가 이용 기간 연장 · 할인 적용 · Free 플랜 전환을 했을 때 — owner_notices)
@@ -234,8 +234,9 @@ export default function NaverBell({
                       {/* 네이버 메일 예약이 아니고 링크결제만 확인 전이면 '결제 완료' */}
                       {(() => {
                         const paidOnly = r.pay_unchecked && !r.naver_unchecked;
-                        const label = paidOnly ? "결제 완료" : r.status === "취소" ? "취소됨" : "새 예약";
-                        return <span className={`w-11 shrink-0 whitespace-nowrap text-[11px] font-semibold ${paidOnly ? "text-gold-600" : r.status === "취소" ? "text-gray-500" : "text-red-600"}`}>{label}</span>;
+                        const changed = !paidOnly && r.status !== "취소" && !!r.naver_change_note;
+                        const label = paidOnly ? "결제 완료" : r.status === "취소" ? "취소됨" : changed ? "변경됨" : "새 예약";
+                        return <span className={`w-11 shrink-0 whitespace-nowrap text-[11px] font-semibold ${paidOnly ? "text-gold-600" : r.status === "취소" ? "text-gray-500" : changed ? "text-blue-600" : "text-red-600"}`}>{label}</span>;
                       })()}
                       <span className="flex-1 min-w-0">
                         <span className="block truncate">
@@ -243,7 +244,9 @@ export default function NaverBell({
                           <span className="ml-1.5 text-gray-500">{date(r)}</span>
                         </span>
                         <span className="block text-xs text-gray-400 truncate">
-                          {r.pay_unchecked && !r.naver_unchecked
+                          {r.naver_unchecked && r.status !== "취소" && r.naver_change_note
+                            ? `날짜 변경 ${r.naver_change_note}`
+                            : r.pay_unchecked && !r.naver_unchecked
                             ? `링크결제 ${(r.final_price ?? 0).toLocaleString()}원 · ${(r.items ?? []).map((i) => i.name || i.type).filter(Boolean).join(", ")}`
                             : (r.items ?? []).map((i) => i.name).join(", ")}
                         </span>

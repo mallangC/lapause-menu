@@ -38,6 +38,8 @@ export interface Reservation {
   naver_unchecked?: boolean;
   /** 링크결제 완료 — 사장님이 확인하기 전 (확인하면 10분 미뤄 둔 사장님 알림톡이 가지 않는다) */
   pay_unchecked?: boolean;
+  /** 네이버 변경 메일로 바뀐 날짜·시간 (예: 12/6 14:00 → 12/7 15:00) — 확인 전이면 알림 종에 '변경됨' */
+  naver_change_note?: string | null;
   delivery_type: string;
   delivery_fee: number | null;
   admin_memo: string | null;
