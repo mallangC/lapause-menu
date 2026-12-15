@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function updateSession(request: NextRequest) {
@@ -59,23 +60,36 @@ export async function updateSession(request: NextRequest) {
 
   // 로그인 확인 — getClaims는 토큰 서명을 서버 안에서 확인한다 (공개키 방식이라 인증 서버 왕복 없음, 만료됐으면 갱신은 똑같이 한다)
   // 실제 권한(내 매장인지 등)은 각 페이지·API가 다시 확인한다
-  const { data: claimsData } = await supabase.auth.getClaims();
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
   const user = claimsData?.claims?.sub ? { id: claimsData.claims.sub } : null;
+
+  // Supabase 연결이 잠깐 안 될 때(공개키 받기·토큰 갱신 실패 — 배포 직후 새 서버에서 잘 생긴다)는
+  // 로그인이 살아 있어도 확인을 못 한 것이라 로그인 화면으로 보내지 않고 그대로 통과시킨다.
+  // 가짜·만료·서명 오류 토큰은 이 오류가 아니라 지금처럼 막히고, 각 페이지가 로그인을 다시 확인한다.
+  if (!user && isAuthRetryableFetchError(claimsError)) {
+    return supabaseResponse;
+  }
 
   const slug = slugMatch[1];
   const isLoginPage = pathname === `/${slug}/admin`;
 
+  // 리다이렉트 응답에도 방금 갱신한 로그인 쿠키를 옮겨 담는다 — 빠뜨리면 이미 쓴 갱신 토큰이 브라우저에 남아
+  // 나중에 다시 쓰일 때 Supabase가 '도난된 토큰'으로 보고 세션을 끊는다
+  const redirectTo = (path: string) => {
+    const redirectUrl = request.nextUrl.clone();
+    redirectUrl.pathname = path;
+    const res = NextResponse.redirect(redirectUrl);
+    supabaseResponse.cookies.getAll().forEach((c) => res.cookies.set(c));
+    return res;
+  };
+
   if (!isLoginPage && !user) {
     // 미인증 사용자가 보호된 페이지 접근 → 로그인으로
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = `/${slug}/admin`;
-    return NextResponse.redirect(redirectUrl);
+    return redirectTo(`/${slug}/admin`);
   }
   if (isLoginPage && user) {
     // 이미 로그인된 사용자가 로그인 페이지 접근 → 대시보드로
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = `/${slug}/admin/dashboard`;
-    return NextResponse.redirect(redirectUrl);
+    return redirectTo(`/${slug}/admin/dashboard`);
   }
   return supabaseResponse;
 }
