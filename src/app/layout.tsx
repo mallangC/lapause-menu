@@ -3,13 +3,13 @@ import "./globals.css";
 import GoogleAnalytics from "@/components/GoogleAnalytics";
 
 export const metadata: Metadata = {
-  title: "Flo.Aide | 플로에이드 - 꽃집 전자 메뉴 & 예약 서비스",
-  description: "Flo.Aide(플로에이드) - 꽃집을 위한 전자 메뉴 및 상담 예약 서비스. 앱 설치 없이 링크 하나로 상품을 소개하고 예약을 받으세요.",
+  title: "Flo.Aide | 플로에이드 - 꽃집 상담 & 예약 서비스",
+  description: "Flo.Aide(플로에이드) - 꽃집을 위한 상담 & 예약 서비스. 앱 설치 없이 링크 하나로 상담부터 예약까지 받으세요.",
   keywords: ["Flo.Aide", "플로에이드", "Flo Aide", "꽃집 예약", "꽃집 메뉴", "꽃집 관리", "플라워샵 예약"],
   metadataBase: new URL("https://www.flo-aide.com"),
   openGraph: {
     title: "Flo.Aide | 플로에이드",
-    description: "꽃집을 위한 전자 메뉴 및 상담 예약 서비스",
+    description: "꽃집을 위한 상담 & 예약 서비스",
     url: "https://www.flo-aide.com",
     siteName: "Flo.Aide",
     locale: "ko_KR",
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Flo.Aide | 플로에이드",
-    description: "꽃집을 위한 전자 메뉴 및 상담 예약 서비스",
+    description: "꽃집을 위한 상담 & 예약 서비스",
   },
   verification: {
     other: {
