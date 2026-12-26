@@ -42,8 +42,10 @@ export default function SetupForm({ initialOwnerName = "", initialOwnerPhone = "
     if (RESERVED_SLUGS.has(slug)) { setSlugStatus("reserved"); return; }
     setSlugStatus("checking");
     const timer = setTimeout(async () => {
-      const { data } = await supabase.from("companies").select("id").eq("slug", slug).single();
-      setSlugStatus(data ? "taken" : "available");
+      // 다른 매장이 쓰는 주소와 예전에 쓰던 옛 주소(주소를 바꾼 매장)는 쓸 수 없다 — 서버에서 함께 확인
+      const res = await fetch(`/api/company/slug?check=${encodeURIComponent(slug)}`).catch(() => null);
+      const data = res?.ok ? await res.json().catch(() => null) : null;
+      setSlugStatus(!data ? "available" : data.available ? "available" : data.reason === "format" && RESERVED_SLUGS.has(slug) ? "reserved" : "taken");
     }, 500);
     return () => clearTimeout(timer);
   }, [slug]);
@@ -199,15 +201,17 @@ export default function SetupForm({ initialOwnerName = "", initialOwnerPhone = "
         <label className="block text-sm font-medium text-gray-800 mb-1">
           매장 주소 <span className="text-red-500">*</span>
         </label>
-        <p className="text-xs text-gray-400 mb-2">정한 뒤에는 바꾸기 어려우니 신중하게 정해 주세요.</p>
+        {/* 매장 정보를 이미 입력한 매장은 여기서 못 바꾼다 — 대시보드 매장 정보에서 한 번 (/api/company/slug) */}
+        {!initialSlug && <p className="text-xs text-gray-400 mb-2">나중에 한 번 바꿀 수 있어요.</p>}
         <div className="flex items-center gap-1">
           <span className="text-sm text-gray-500 shrink-0">flo-aide.com/</span>
           <input
             type="text"
             required
+            readOnly={!!initialSlug}
             value={slug}
             onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
-            className="flex-1 border border-gray-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:border-gray-500"
+            className={`flex-1 border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-gray-500 ${initialSlug ? "bg-gray-100 text-gray-500" : "bg-white"}`}
             placeholder="myflower"
           />
         </div>
@@ -281,6 +285,7 @@ export default function SetupForm({ initialOwnerName = "", initialOwnerPhone = "
             />
           </div>
         </div>
+        <p className="mt-2 text-xs text-gray-400">새 주문과 문의가 들어오면 휴대폰 번호로 알림톡을 보내 드려요.</p>
       </div>
 
       <button

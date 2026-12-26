@@ -850,7 +850,7 @@ function Faq() {
 
 function Footer() {
   return (
-    <footer className="border-t border-[#ebebe8] pb-24 md:pb-0">
+    <footer className="border-t border-[#ebebe8]">
       <div className="mx-auto max-w-6xl px-5 md:px-10 py-8">
         <div className="flex flex-col md:flex-row justify-between md:items-center gap-4 mb-6">
           <div className="flex items-center gap-3">

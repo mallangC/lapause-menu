@@ -225,7 +225,7 @@ export function Plan() {
 
 // 6·7. 성공·실패 — 실패 질문 → 성공 제목 → 전후 비교 (같은 상황을 한 줄에 나란히)
 // 데스크톱: 전 카드 | 후 카드 두 열, 줄마다 같은 상황이 마주 보게 한 그리드에 배치(카드 배경은 열 전체에 깐다)
-// 모바일: 상황마다 전 → 후 한 쌍씩 쌓는다
+// 모바일: 전 카드(네 줄) → 후 카드(네 줄) 묶음으로 쌓는다
 const ROWS: { before: string; after: string; big?: boolean }[] = [
   { before: "끝이 없는 상담, 여기저기 흩어진 주문 내역", after: "알아서 끝나는 상담, 확인만 하면 되는 주문서" },
   { before: "주문을 빠뜨릴까 불안하고 마음은 늘 조급해요", after: "주문이 정리돼 있어 안심되고 마음에 여유가 생겨요" },
@@ -250,27 +250,42 @@ function Mark({ after }: { after?: boolean }) {
   );
 }
 
-function Cell({ row, text, after, big }: { row: number; text: string; after?: boolean; big?: boolean }) {
+// 데스크톱 후 카드의 한 줄 — 전 카드 줄과 같은 높이로 마주 보게 그리드에 놓는다
+function Cell({ row, text, big }: { row: number; text: string; big?: boolean }) {
   const first = row === 0;
   const last = row === ROWS.length - 1;
   return (
-    <div
-      className={`relative rounded-[20px] px-5 py-5 md:rounded-none md:bg-none! md:bg-transparent! md:ring-0 md:py-0 ${ROW_START[row]} ${
-        after ? "md:col-start-2 md:z-[2] md:pl-6 md:pr-10 lg:pl-8 lg:pr-12 ring-1 ring-[#e6dccb]" : `md:hidden ${first ? "" : "mt-5"}`
-      } ${first ? "md:pt-4" : ""} ${last ? "md:pb-4" : ""}`}
-      style={{ background: after ? AFTER_BG : BEFORE_BG }}
-    >
-      {/* 모바일에서만 — 어느 쪽인지 */}
-      <p className={`mb-1.5 flex items-center justify-center gap-1.5 text-[12px] font-semibold md:hidden ${after ? "text-[#4d4540]" : "text-[#9a9894]"}`}><Mark after={after} />{after ? "만난 후" : "만나기 전"}</p>
+    <div className={`relative hidden md:block md:col-start-2 md:z-[2] md:pl-6 md:pr-10 lg:pl-8 lg:pr-12 ${ROW_START[row]} ${first ? "md:pt-4" : ""} ${last ? "md:pb-4" : ""}`}>
       <p
-        className={`break-keep text-pretty text-center md:py-6 ${first ? "" : "md:border-t"} ${after ? "md:border-[#e6dccb]" : "md:border-[#e2e0dc]"} ${
-          big
-            ? `text-[24px] font-bold leading-[1.35] tracking-[-0.035em] text-balance ${after ? "md:text-[30px] lg:text-[34px] text-[#4d4540]" : "text-[#9a9894]"}`
-            : `text-[17px] leading-[1.55] ${after ? "md:text-[18px] lg:text-[20px] text-[#2b2b2b]" : "text-[#9a9894]"}`
+        className={`break-keep text-pretty text-center py-6 text-[#2b2b2b] ${first ? "" : "border-t border-[#e6dccb]"} ${
+          big ? "text-[30px] lg:text-[34px] font-bold leading-[1.35] tracking-[-0.035em] text-balance text-[#4d4540]" : "text-[18px] lg:text-[20px] leading-[1.55]"
         }`}
       >
         {text}
       </p>
+    </div>
+  );
+}
+
+// 모바일 — 전 카드(네 줄 묶음) 다음에 후 카드(네 줄 묶음)
+function MobileGroup({ after }: { after?: boolean }) {
+  return (
+    <div>
+      <p className={`mb-3 flex items-center justify-center gap-1.5 text-[16px] font-bold ${after ? "text-[#4d4540]" : "text-[#9a9894]"}`}><Mark after={after} />{after ? "플로에이드를 만난 후" : "플로에이드를 만나기 전"}</p>
+      <div className={`rounded-[24px] px-5 py-1 ${after ? "ring-1 ring-[#e6dccb] shadow-[0_24px_48px_-30px_rgba(110,85,55,.4)]" : ""}`} style={{ background: after ? AFTER_BG : BEFORE_BG }}>
+        {ROWS.map((r, i) => (
+          <p
+            key={r.before}
+            className={`break-keep text-pretty text-center py-5 ${i ? `border-t ${after ? "border-[#e6dccb]" : "border-[#e2e0dc]"}` : ""} ${
+              r.big
+                ? `text-[22px] font-bold leading-[1.35] tracking-[-0.035em] text-balance ${after ? "text-[#4d4540]" : "text-[#9a9894]"}`
+                : `text-[16px] leading-[1.55] ${after ? "text-[#2b2b2b]" : "text-[#9a9894]"}`
+            }`}
+          >
+            {after ? r.after : r.before}
+          </p>
+        ))}
+      </div>
     </div>
   );
 }
@@ -284,7 +299,7 @@ export function BeforeAfter() {
         desc={<><span className="whitespace-nowrap">오늘도 상담에 묶여 손님을 놓치고,</span> <span className="whitespace-nowrap">주문 내역을 다시 찾아보고,</span><br /> <span className="whitespace-nowrap">꽃보다 휴대폰을</span> <span className="whitespace-nowrap">더 오래 붙잡고 계신가요?</span></>}
       />
       {/* 데스크톱 — 후 카드를 더 넓게 + 위아래로 조금 더 크게, 전 카드 오른쪽을 살짝 덮는다 */}
-      <div className="mx-auto mt-8 md:mt-16 grid max-w-[1072px] gap-2 md:grid-cols-[1fr_1.22fr] md:gap-x-0 md:gap-y-0">
+      <div className="mx-auto hidden md:mt-16 md:grid max-w-[1072px] md:grid-cols-[1fr_1.22fr] md:gap-x-0 md:gap-y-0">
         {/* 데스크톱 — 전 카드는 후 카드와 줄을 맞추지 않고 제 내용 크기대로 한 상자, 후 카드와 세로 가운데 */}
         <div className="relative hidden md:block md:col-start-1 md:[grid-row:2/6] md:self-center rounded-[28px] py-3 md:pl-8 md:pr-12" style={{ background: BEFORE_BG }}>
           {/* 이름은 상자 바로 위 12px — 후 카드 이름과 같은 간격 */}
@@ -304,10 +319,12 @@ export function BeforeAfter() {
         <div aria-hidden className="hidden md:block md:col-start-2 md:[grid-row:2/6] md:z-[1] md:-my-4 md:-ml-6 rounded-[32px] ring-1 ring-[#e6dccb] shadow-[0_30px_60px_-34px_rgba(110,85,55,.4)]" style={{ background: AFTER_BG }} />
         {/* 후 카드가 위로 16px 더 올라와 있어서, 그 위 12px 띄운 자리에 이름 */}
         <p className="relative hidden md:flex md:col-start-2 md:row-start-1 md:pl-6 md:pr-10 lg:pl-8 lg:pr-12 pb-7 items-center justify-center gap-2 text-[17px] lg:text-[19px] font-bold text-[#4d4540]"><Mark after />플로에이드를 만난 후</p>
-        {ROWS.map((r, i) => [
-          <Cell key={`b${i}`} row={i} text={r.before} big={r.big} />,
-          <Cell key={`a${i}`} row={i} text={r.after} after big={r.big} />,
-        ])}
+        {ROWS.map((r, i) => <Cell key={i} row={i} text={r.after} big={r.big} />)}
+      </div>
+      {/* 모바일 — 전을 먼저 한 묶음으로 다 보여 주고, 후를 따로 한 묶음으로 */}
+      <div className="mt-8 flex flex-col gap-8 md:hidden">
+        <MobileGroup />
+        <MobileGroup after />
       </div>
     </section>
   );
@@ -322,13 +339,13 @@ export function Finale({ ref }: { ref?: React.Ref<HTMLElement> }) {
       {/* 사진은 밝게 두고, 글 뒤만 살짝 어둡게 */}
       <div className="absolute inset-0" style={{ background: "radial-gradient(50% 45% at 50% 48%, rgba(43,30,26,.14) 0%, rgba(43,30,26,0) 100%)" }} />
       <div className="relative mx-auto max-w-2xl">
-        <h2 className="text-[clamp(1.65rem,4.2vw,2.95rem)] font-light leading-[1.2] tracking-[-0.03em] break-keep [text-shadow:0_2px_20px_rgba(40,20,20,.45)]">
+        <h2 className="text-[clamp(1.95rem,4.2vw,2.95rem)] font-light leading-[1.2] tracking-[-0.03em] break-keep [text-shadow:0_2px_20px_rgba(40,20,20,.45)]">
           <span className="whitespace-nowrap">상담은 Flo.Aide에게 맡기고</span>
           <br /> <span className="whitespace-nowrap">사장님은 눈앞의 꽃과</span>
           <br /> <span className="whitespace-nowrap">손님에게만 집중하세요</span>
         </h2>
         <div className="mt-5 md:mt-7 flex flex-col items-center gap-3">
-          <a href={SIGNUP} className="lp-btn-white group justify-center gap-2 min-h-[50px]! px-7! text-[15px]! md:min-h-[54px]! md:px-8! md:text-[16px]!">
+          <a href={SIGNUP} className="lp-btn-white group justify-center gap-2 min-h-[44px]! px-6! text-[14px]! md:min-h-[54px]! md:px-8! md:text-[16px]!">
             30일 무료로 시작하기
             <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span>
           </a>

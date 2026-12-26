@@ -14,7 +14,7 @@ export default function SetupShell({ isNew, children }: { isNew: boolean; childr
           <p className="text-sm text-gray-500 leading-relaxed">매장 정보 몇 가지만 알려주시면<br />바로 시작할 수 있어요</p>
           <div className="mt-4 inline-flex flex-col gap-1 text-xs text-gray-500 bg-gray-50 rounded-xl px-4 py-2.5">
             <span>1분이면 끝나요</span>
-            <span>저장하면 <b className="font-medium text-gold-600">카드 없이 {FREE_TRIAL_DAYS}일 무료 체험</b>이 시작돼요</span>
+            <span><b className="font-medium text-gold-600">카드 없이 {FREE_TRIAL_DAYS}일 동안</b> 자유롭게 써 보세요</span>
           </div>
         </div>
       )}

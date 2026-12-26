@@ -11,6 +11,7 @@ import { removeStorageFiles } from "@/lib/storageCleanup";
 import { notifyMenuChanged } from "@/lib/menuCacheClient";
 import type { Plan } from "@/lib/subscriptionAccess";
 import { InfoIcon } from "@/components/InfoTip";
+import SlugField from "./SlugField";
 
 interface Props {
   companyId: string;
@@ -224,14 +225,8 @@ export default function CompanyInfoTab({ companyId, initialName, initialLogo, sl
             />
           </div>
 
-          {/* URL (읽기 전용) */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">메뉴 URL</label>
-            <div className="flex items-center gap-1 px-3 py-2.5 border border-gray-200 rounded-lg bg-gray-100 text-sm text-gray-400">
-              <span>사이트주소/</span>
-              <span className="text-gray-900 font-medium">{slug}</span>
-            </div>
-          </div>
+          {/* URL — 한 번 바꿀 수 있다 (저장 줄과 관계없이 바로 바뀐다) */}
+          <SlugField slug={slug} />
         </div>
       </div>
 

@@ -102,6 +102,11 @@ export default function StoreManagementTab({ stores }: Props) {
   const [memoDraft, setMemoDraft] = useState("");
   const [savingMemo, setSavingMemo] = useState(false);
   const [memoError, setMemoError] = useState<string | null>(null);
+  // 매장 주소 변경 — 운영자는 횟수 제한 없음 (옛 주소는 새 주소로 자동 연결)
+  const [slugTarget, setSlugTarget] = useState<StoreRow | null>(null);
+  const [slugDraft, setSlugDraft] = useState("");
+  const [savingSlug, setSavingSlug] = useState(false);
+  const [slugError, setSlugError] = useState<string | null>(null);
 
   const filtered = search.trim()
     ? localStores.filter(s =>
@@ -367,6 +372,30 @@ export default function StoreManagementTab({ stores }: Props) {
     }
   };
 
+  const handleSaveSlug = async () => {
+    if (!slugTarget || savingSlug) return;
+    setSavingSlug(true);
+    setSlugError(null);
+    try {
+      const res = await fetch("/api/operator/slug", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ companyId: slugTarget.id, slug: slugDraft }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSlugError(data.error ?? "처리 중 오류가 발생했습니다.");
+      } else {
+        setLocalStores(prev => prev.map(s => s.id === slugTarget.id ? { ...s, slug: data.slug } : s));
+        setSlugTarget(null);
+      }
+    } catch {
+      setSlugError("네트워크 오류가 발생했습니다.");
+    } finally {
+      setSavingSlug(false);
+    }
+  };
+
   const closeModal = () => {
     setRefundTarget(null);
     setRefundReason("");
@@ -613,6 +642,14 @@ export default function StoreManagementTab({ stores }: Props) {
                             >
                               메모 {store.operatorMemo && <span className="text-gold-500">●</span>}
                             </button>
+                            {!store.slug.startsWith("pending-") && (
+                              <button
+                                onClick={() => { setOpenMenuId(null); setSlugTarget(store); setSlugDraft(store.slug); setSlugError(null); }}
+                                className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                              >
+                                주소 변경
+                              </button>
+                            )}
                             {store.billingKey && (
                               <button
                                 onClick={() => { setOpenMenuId(null); setRefundTarget(store); setRefundType(store.subscriptionPlan === "annual" ? "partial" : "full"); }}
@@ -931,6 +968,56 @@ export default function StoreManagementTab({ stores }: Props) {
                 className="flex-1 text-sm px-4 py-2.5 rounded-xl bg-gray-900 text-white font-medium hover:bg-gray-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {savingMemo ? "저장 중…" : "저장"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 주소 변경 모달 */}
+      {slugTarget && (
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl w-full max-w-md p-6 space-y-4 shadow-xl">
+            <div>
+              <h3 className="text-base font-semibold text-gray-900">매장 주소 변경</h3>
+              <p className="text-sm text-gray-500 mt-1">
+                <span className="font-medium text-gray-700">{slugTarget.name}</span> · 지금 주소 /{slugTarget.slug}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-1">
+              <span className="text-sm text-gray-500 shrink-0">flo-aide.com/</span>
+              <input
+                type="text"
+                autoFocus
+                value={slugDraft}
+                onChange={e => setSlugDraft(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
+                onKeyDown={e => { if (e.key === "Enter") handleSaveSlug(); }}
+                className="flex-1 min-w-0 text-sm border border-gray-200 rounded-xl px-3 py-2.5 outline-none focus:border-gray-400"
+              />
+            </div>
+
+            <p className="text-xs text-gray-500 bg-gray-50 rounded-lg px-3 py-2 leading-relaxed">
+              옛 주소는 새 주소로 자동 연결되고 다른 매장은 옛 주소를 쓸 수 없어요. 운영자 변경은 횟수 제한이 없고 사장님의 한 번 변경 기회에는 영향을 주지 않아요.
+            </p>
+
+            {slugError && (
+              <p className="text-xs text-red-500 bg-red-50 rounded-lg px-3 py-2">{slugError}</p>
+            )}
+
+            <div className="flex gap-2 pt-1">
+              <button
+                onClick={() => setSlugTarget(null)}
+                className="flex-1 text-sm px-4 py-2.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors"
+              >
+                취소
+              </button>
+              <button
+                onClick={handleSaveSlug}
+                disabled={savingSlug || !slugDraft || slugDraft === slugTarget.slug}
+                className="flex-1 text-sm px-4 py-2.5 rounded-xl bg-gray-900 text-white font-medium hover:bg-gray-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {savingSlug ? "변경 중…" : "변경"}
               </button>
             </div>
           </div>

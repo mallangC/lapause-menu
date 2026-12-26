@@ -1,6 +1,9 @@
 import { getMenuData } from "@/lib/menuCache";
 import { generateThemeVars, DEFAULT_THEME_BG, DEFAULT_THEME_ACCENT } from "@/lib/theme";
 import TrafficTracker from "@/components/main/TrafficTracker";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { findMovedSlug } from "@/lib/slugChange";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -11,6 +14,17 @@ export default async function SlugLayout({ params, children }: Props) {
   const { slug } = await params;
   // 메뉴판 page와 같은 캐시 데이터를 공유한다 (같은 요청 안에서는 한 번만 조회)
   const menu = await getMenuData(slug);
+
+  // 없는 주소 — 매장이 주소를 바꾼 옛 주소면 새 주소로 (뒷부분·쿼리도 그대로: 알림톡 주문 링크, QR, 관리자 화면)
+  if (!menu) {
+    const moved = await findMovedSlug(slug);
+    if (moved) {
+      const path = (await headers()).get("x-flo-path") ?? "";
+      const prefix = `/${encodeURIComponent(slug)}`;
+      const rest = path.startsWith(prefix) ? path.slice(prefix.length) : "";
+      redirect(`/${moved}${rest.startsWith("/") || rest.startsWith("?") ? rest : ""}`);
+    }
+  }
 
   const isDemo = menu?.company.is_demo ?? false;
 

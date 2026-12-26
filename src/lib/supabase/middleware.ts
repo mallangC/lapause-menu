@@ -17,6 +17,10 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url, 301);
   }
 
+  // 지금 주소(경로+쿼리)를 페이지에 넘긴다 — 바뀐 매장 주소(옛 주소)로 들어오면 /[slug] layout이 뒷부분까지 그대로 새 주소로 보낸다
+  // (layout은 지금 경로를 알 수 없어서. 손님이 보낸 같은 이름 헤더는 덮어쓴다)
+  request.headers.set("x-flo-path", pathname + request.nextUrl.search);
+
   // /:slug/admin 라우트 — 로그인 확인 + 세션 갱신 + 미인증이면 로그인으로
   const slugMatch = pathname.match(/^\/([^/]+)\/admin(\/.*)?$/);
   // 서버에서 로그인 상태를 읽는 다른 페이지 — 세션 갱신만 (이동은 각 페이지가 정한다)

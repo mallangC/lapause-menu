@@ -38,7 +38,8 @@ export async function POST(request: NextRequest) {
   const wasPending = company.slug.startsWith("pending-");
 
   const db = createAdminClient();
-  const { error: updateError } = await db.from("companies").update({ name, slug }).eq("id", company.id);
+  // 주소는 처음 정할 때만 — 이미 정한 매장은 대시보드 매장 정보에서 한 번 바꾼다 (/api/company/slug · 옛 주소 기록)
+  const { error: updateError } = await db.from("companies").update(wasPending ? { name, slug } : { name }).eq("id", company.id);
   if (updateError) {
     return NextResponse.json(
       { error: updateError.code === "23505" ? "이미 사용 중인 URL입니다. 다른 슬러그를 입력해 주세요." : updateError.message },
