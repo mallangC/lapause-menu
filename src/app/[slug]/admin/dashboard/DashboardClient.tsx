@@ -811,6 +811,9 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
                   handleSettingsSaved({ hidden_product_types: types, hidden_seasons: seasons });
                 }}
                 onSettingsSaved={handleSettingsSaved}
+                onSeasonRenamed={(oldName, newName) =>
+                  setProducts((prev) => prev.map((p) => (p.seasons?.includes(oldName) ? { ...p, seasons: [...new Set(p.seasons.map((x) => (x === oldName ? newName : x)))] } : p)))
+                }
               />
             </div>
           )}

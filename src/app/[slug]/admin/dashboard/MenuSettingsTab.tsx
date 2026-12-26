@@ -21,6 +21,8 @@ interface Props {
   onSave: (hiddenProductTypes: string[], hiddenSeasons: string[]) => void;
   /** 유형 삭제로 정리한 매장 설정(당일 준비 시간·볼륨감 참고 이미지)을 공유 설정에도 반영 */
   onSettingsSaved?: (patch: Record<string, unknown>) => void;
+  /** 시즌 이름을 바꿨을 때 — 대시보드가 들고 있는 상품 목록의 시즌도 새 이름으로 */
+  onSeasonRenamed?: (oldName: string, newName: string) => void;
 }
 
 type CustomCategory = { id: string; category_type: "product_type" | "season"; name: string; hidden: boolean };
@@ -30,7 +32,7 @@ const MAX_SEASONS = 5;
 
 const toDateStr = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-export default function MenuSettingsTab({ companyId, initialHiddenProductTypes, initialHiddenSeasons, onSave, onSettingsSaved }: Props) {
+export default function MenuSettingsTab({ companyId, initialHiddenProductTypes, initialHiddenSeasons, onSave, onSettingsSaved, onSeasonRenamed }: Props) {
   const [hiddenProductTypes, setHiddenProductTypes] = useState<string[]>(initialHiddenProductTypes);
   const [hiddenSeasons, setHiddenSeasons] = useState<string[]>(initialHiddenSeasons);
   // 기본 항목 중 '삭제'한 것 — 목록에서 빠진다 (숨김 목록에도 함께 들어 있어 손님 메뉴에서도 빠진다)
@@ -53,6 +55,10 @@ export default function MenuSettingsTab({ companyId, initialHiddenProductTypes, 
   const [deadlineError, setDeadlineError] = useState(false);
   // 시즌 칩을 누르면 여는 설정 창 — 숨김·예약 마감
   const [editingSeason, setEditingSeason] = useState<string | null>(null);
+  // 시즌 설정 창의 이름 입력칸
+  const [seasonNameDraft, setSeasonNameDraft] = useState("");
+  const [renaming, setRenaming] = useState(false);
+  const [renameError, setRenameError] = useState(false);
   const supabase = createClient();
 
   useEffect(() => {
@@ -246,6 +252,109 @@ export default function MenuSettingsTab({ companyId, initialHiddenProductTypes, 
     setCustomCategories((prev) => prev.filter((c) => c.id !== id));
   };
 
+  const openSeason = (name: string) => {
+    setEditingSeason(name);
+    setSeasonNameDraft(name);
+    setRenameError(false);
+  };
+
+  /** 새 시즌 이름 확인 — 다른 시즌과 띄어쓰기만 달라도 중복 (자기 자신은 빼고) */
+  const seasonRenameDup = (current: string, next: string) => {
+    const key = next.replace(/\s+/g, "");
+    if (!key) return false;
+    const same = (a: string) => a.replace(/\s+/g, "") === key;
+    // 지운 기본 시즌 이름은 다시 쓸 수 있다 (그 기본 시즌을 되살린다)
+    const builtin = (SEASONS as readonly string[]).find(same);
+    if (builtin && builtin !== current && !removedSeasons.includes(builtin)) return true;
+    return customCategories.some((c) => c.category_type === "season" && c.name !== current && same(c.name));
+  };
+
+  /**
+   * 시즌 이름 바꾸기 — 시즌 이름이 곧 연결 고리라 이름이 들어 있는 곳을 모두 새 이름으로 바꾼다.
+   * 상품의 시즌 → 시즌 목록(직접 추가한 시즌은 이름만, 기본 시즌은 지우고 새 이름으로 추가) → 순서·숨김·예약 마감.
+   * 새 이름이 지운 기본 시즌과 같으면 그 기본 시즌을 되살려 쓴다.
+   */
+  const renameSeason = async (oldName: string, rawNext: string) => {
+    const newName = rawNext.trim().replace(/\s+/g, " ");
+    if (!newName || newName === oldName || renaming || seasonRenameDup(oldName, newName)) return;
+    const builtins = SEASONS as readonly string[];
+    const srcCustom = customCategories.find((c) => c.category_type === "season" && c.name === oldName);
+    const srcHidden = srcCustom ? srcCustom.hidden : hiddenSeasons.includes(oldName);
+    const tgtBuiltin = builtins.find((b) => b.replace(/\s+/g, "") === newName.replace(/\s+/g, ""));
+    const finalName = tgtBuiltin ?? newName;
+    if (finalName === oldName) return;
+    setRenaming(true);
+    setRenameError(false);
+    try {
+      // 1. 상품의 시즌
+      const { data: linked, error: readErr } = await supabase.from("products").select("id, seasons").eq("company_id", companyId).contains("seasons", [oldName]);
+      if (readErr) throw readErr;
+      for (const p of linked ?? []) {
+        const seasons = [...new Set(((p.seasons as string[] | null) ?? []).map((x) => (x === oldName ? finalName : x)))];
+        const { error } = await supabase.from("products").update({ seasons }).eq("id", p.id);
+        if (error) throw error;
+      }
+
+      // 2. 시즌 목록
+      let nextCustom = customCategories;
+      if (srcCustom && !tgtBuiltin) {
+        const { error } = await supabase.from("company_categories").update({ name: finalName }).eq("id", srcCustom.id);
+        if (error) throw error;
+        nextCustom = customCategories.map((c) => (c.id === srcCustom.id ? { ...c, name: finalName } : c));
+      } else if (srcCustom && tgtBuiltin) {
+        const { error } = await supabase.from("company_categories").delete().eq("id", srcCustom.id);
+        if (error) throw error;
+        nextCustom = customCategories.filter((c) => c.id !== srcCustom.id);
+      } else if (!srcCustom && !tgtBuiltin) {
+        const { data, error } = await supabase
+          .from("company_categories")
+          .insert({ company_id: companyId, category_type: "season", name: finalName, hidden: srcHidden })
+          .select()
+          .single();
+        if (error || !data) throw error;
+        nextCustom = [...customCategories, data as CustomCategory];
+      }
+      setCustomCategories(nextCustom);
+
+      // 3. 순서·숨김·예약 마감
+      let hidden = hiddenSeasons;
+      let removed = removedSeasons;
+      if (!srcCustom) {
+        hidden = [...new Set([...hidden, oldName])];
+        removed = [...new Set([...removed, oldName])];
+      }
+      if (tgtBuiltin) {
+        hidden = srcHidden ? [...new Set([...hidden, tgtBuiltin])] : hidden.filter((n) => n !== tgtBuiltin);
+        removed = removed.filter((n) => n !== tgtBuiltin);
+      }
+      const order = seasonOrder.filter((n) => n !== finalName).map((n) => (n === oldName ? finalName : n));
+      const deadlines = { ...seasonDeadlines };
+      delete deadlines[finalName];
+      if (oldName in deadlines) {
+        deadlines[finalName] = deadlines[oldName];
+        delete deadlines[oldName];
+      }
+      const patch = { hidden_seasons: hidden, removed_seasons: removed, season_order: order, season_deadlines: deadlines };
+      const { error: settingsErr } = await supabase.from("company_settings").update(patch).eq("company_id", companyId);
+      if (settingsErr) throw settingsErr;
+      setHiddenSeasons(hidden);
+      setRemovedSeasons(removed);
+      setSeasonOrder(order);
+      setSeasonDeadlines(deadlines);
+      onSave(hiddenProductTypes, hidden);
+      onSettingsSaved?.({ season_order: order, season_deadlines: deadlines, removed_seasons: removed });
+      onSeasonRenamed?.(oldName, finalName);
+      notifyMenuChanged();
+      window.dispatchEvent(new Event(PRODUCT_TYPES_CHANGED));
+      setEditingSeason(finalName);
+      setSeasonNameDraft(finalName);
+    } catch {
+      setRenameError(true);
+    } finally {
+      setRenaming(false);
+    }
+  };
+
   const activeProductTypeCount =
     PRODUCT_TYPES.filter((type) => !hiddenProductTypes.includes(type)).length +
     customCategories.filter((c) => c.category_type === "product_type" && !c.hidden).length;
@@ -277,7 +386,7 @@ export default function MenuSettingsTab({ companyId, initialHiddenProductTypes, 
       : chip(cat.name, cat.hidden, () => toggleCustomHidden(cat.id), onDelete);
   /** 시즌 칩 — 누르면 설정 창(숨김·예약 마감)을 연다 */
   const seasonChip = (name: string, hidden: boolean, onDelete: () => void) =>
-    chip(name, hidden, () => setEditingSeason(name), onDelete, isDeadlinePassed(seasonDeadlines[name]), "누르면 숨김·예약 마감 설정");
+    chip(name, hidden, () => openSeason(name), onDelete, isDeadlinePassed(seasonDeadlines[name]), "누르면 이름·숨김·예약 마감 설정");
 
   /** 사장님이 정한 순서대로 칩 정렬 (순서에 없는 새 항목은 뒤에) */
   const sortChips = (items: ChipItem[], order: string[]) => {
@@ -313,7 +422,7 @@ export default function MenuSettingsTab({ companyId, initialHiddenProductTypes, 
     <div className="space-y-4">
       <div>
         <h2 className="text-xl font-medium text-gray-900 mb-1">메뉴 설정</h2>
-        <p className="text-xs text-gray-400 break-keep">상품 유형은 누르면 메뉴에서 숨김 · 시즌은 누르면 숨김·예약 마감 설정 · 왼쪽 ⠿를 끌어서 순서 변경</p>
+        <p className="text-xs text-gray-400 break-keep">상품 유형은 누르면 메뉴에서 숨김 · 시즌은 누르면 이름·숨김·예약 마감 설정 · 왼쪽 ⠿를 끌어서 순서 변경</p>
       </div>
       <div className="bg-white -mx-4 md:mx-0 py-5 px-4 md:rounded-2xl md:p-6">
         <div className="space-y-8">
@@ -426,7 +535,10 @@ export default function MenuSettingsTab({ companyId, initialHiddenProductTypes, 
         const value = seasonDeadlines[name];
         const [date = "", time = ""] = value ? value.split("T") : [];
         const passed = isDeadlinePassed(value);
-        const close = () => { setEditingSeason(null); setDeadlineError(false); };
+        const close = () => { if (renaming) return; setEditingSeason(null); setDeadlineError(false); setRenameError(false); };
+        const draft = seasonNameDraft.trim().replace(/\s+/g, " ");
+        const nameChanged = !!draft && draft !== name;
+        const nameDup = seasonRenameDup(name, draft);
         return (
           <div className="fixed inset-0 z-60 flex items-end sm:items-center justify-center sm:p-4 bg-black/40" onClick={close}>
             <div
@@ -435,7 +547,40 @@ export default function MenuSettingsTab({ companyId, initialHiddenProductTypes, 
               className="bg-white w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl shadow-xl p-6 space-y-6"
               onClick={(e) => e.stopPropagation()}
             >
-              <p className="text-base font-semibold text-gray-900">{name}</p>
+              <p className="text-base font-semibold text-gray-900">시즌 설정</p>
+
+              {/* 이름 — 바꾸면 이 시즌으로 등록한 상품에도 새 이름이 적용된다 */}
+              <div>
+                <p className="text-sm font-medium text-gray-800 mb-2">이름</p>
+                <div className="flex gap-2">
+                  <input
+                    value={seasonNameDraft}
+                    onChange={(e) => { setSeasonNameDraft(e.target.value); setRenameError(false); }}
+                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); renameSeason(name, seasonNameDraft); } }}
+                    maxLength={20}
+                    placeholder="시즌 이름"
+                    aria-label="시즌 이름"
+                    className={`flex-1 min-w-0 border rounded-lg px-3 py-2 text-sm focus:outline-none ${nameDup ? "border-red-400 text-red-500" : "border-gray-200 text-gray-800 focus:border-gold-400"}`}
+                  />
+                  {nameChanged && (
+                    <button
+                      type="button"
+                      onClick={() => renameSeason(name, seasonNameDraft)}
+                      disabled={nameDup || renaming}
+                      className="shrink-0 px-3 rounded-lg bg-gold-500 text-white text-sm font-medium hover:bg-gold-600 disabled:opacity-40 disabled:hover:bg-gold-500 transition-colors"
+                    >
+                      {renaming ? "저장 중" : "저장"}
+                    </button>
+                  )}
+                </div>
+                {nameDup ? (
+                  <p className="text-xs text-red-500 mt-1.5">중복된 이름</p>
+                ) : renameError ? (
+                  <p className="text-xs text-red-500 mt-1.5">저장하지 못했어요. 잠시 후 다시 시도해 주세요.</p>
+                ) : nameChanged ? (
+                  <p className="text-xs text-gray-400 mt-1.5 break-keep">이 시즌으로 등록한 상품에도 새 이름이 적용돼요.</p>
+                ) : null}
+              </div>
 
               {/* 메뉴 숨김 처리 */}
               <div className="flex items-center justify-between gap-4">
