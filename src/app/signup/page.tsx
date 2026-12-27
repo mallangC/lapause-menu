@@ -1,7 +1,14 @@
 import SignupForm from "./SignupForm";
 import Image from "next/image";
+import AccountExistsModal from "@/components/AccountExistsModal";
 
-export default function SignupPage() {
+interface Props {
+  searchParams: Promise<{ account_exists?: string; attempted?: string }>;
+}
+
+export default async function SignupPage({ searchParams }: Props) {
+  // 소셜로 시작했는데 같은 이메일 계정이 이미 있으면 콜백이 여기로 돌려보낸다 → 안내 모달
+  const { account_exists, attempted } = await searchParams;
   return (
     <div className="min-h-screen bg-beige-100 flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-sm bg-white border border-beige-200 rounded-2xl p-8 shadow-sm">
@@ -12,6 +19,7 @@ export default function SignupPage() {
         </div>
         <SignupForm />
       </div>
+      {account_exists && attempted && <AccountExistsModal existing={account_exists} attempted={attempted} />}
     </div>
   );
 }

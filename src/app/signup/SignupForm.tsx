@@ -6,6 +6,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import FloAideFooter from "@/components/FloAideFooter";
 import { gaEvent } from "@/components/GoogleAnalytics";
+import SocialLoginButtons from "@/components/SocialLoginButtons";
 
 export default function SignupForm() {
   const router = useRouter();
@@ -46,6 +47,16 @@ export default function SignupForm() {
   };
 
   return (
+    <div className="space-y-4">
+      {/* 소셜로 바로 시작 — 처음 들어오는 계정은 매장 정보 입력으로 이어져 가입이 된다 */}
+      <SocialLoginButtons from="/signup" verb="시작하기" />
+
+      <div className="flex items-center gap-2">
+        <div className="flex-1 h-px bg-gray-200" />
+        <span className="text-xs text-gray-400">또는 이메일로 가입</span>
+        <div className="flex-1 h-px bg-gray-200" />
+      </div>
+
     <form onSubmit={handleSubmit} className="space-y-4">
       {error && (
         <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
@@ -112,5 +123,6 @@ export default function SignupForm() {
 
       <FloAideFooter />
     </form>
+    </div>
   );
 }
