@@ -20,7 +20,9 @@ export default async function SetupPage() {
   // (저장하면 카드 없는 무료 체험이 시작된다 — /api/setup/company)
   if (!companyRaw) {
     const placeholderSlug = `pending-${user.id.slice(0, 8)}-${Date.now().toString(36)}`;
-    await supabase.from("companies").insert({ name: "", slug: placeholderSlug, owner_id: user.id });
+    const { error: insertError } = await supabase.from("companies").insert({ name: "", slug: placeholderSlug, owner_id: user.id });
+    // 늦은 쪽 중복(owner_id unique)은 정상 — 그 밖의 실패는 로그로 남긴다 (조용히 로그인 화면으로 돌아가 원인을 못 찾지 않게)
+    if (insertError && insertError.code !== "23505") console.error("[setup] 임시 매장 만들기 실패:", insertError.code, insertError.message);
     // 거의 동시에 두 번 렌더링되면 늦은 쪽 insert 는 owner_id unique 로 실패하므로, 만들어진 매장을 다시 읽는다
     ({ data: companyRaw } = await supabase
       .from("companies")
