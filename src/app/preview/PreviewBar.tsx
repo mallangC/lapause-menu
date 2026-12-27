@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { PREVIEW_EXIT } from "./exit";
 import { COACH_AVAILABLE_EVENT, COACH_RESTART_EVENT, hasCoach } from "./PreviewCoach";
 
 interface Props {
@@ -39,12 +40,13 @@ export default function PreviewBar({ homeHref, homeLabel }: Props) {
       className={`fixed z-[46] ${pathname === "/preview/customer/menu" ? "left-4" : "left-1/2 -translate-x-1/2"} md:left-1/2 md:-translate-x-1/2 flex items-center gap-0.5 p-1 rounded-full shadow-xl backdrop-blur-md`}
       style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 24px)", background: "rgba(24,19,14,0.88)", border: "1px solid rgba(201,169,110,0.3)" }}
     >
-      <Link href="/preview" className={itemCls} aria-label="미리보기 처음으로">
+      {/* 다른 페이지의 # 위치로 가야 해서 Link 대신 a (새로 불러와 카드 섹션으로 바로 스크롤) */}
+      <a href={PREVIEW_EXIT} className={itemCls} aria-label="홈화면으로 돌아가기">
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
         </svg>
-        처음
-      </Link>
+        홈화면
+      </a>
       {!atHome && (
         <Link href={homeHref} className={itemCls}>
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>

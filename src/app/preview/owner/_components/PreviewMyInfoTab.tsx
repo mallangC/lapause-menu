@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { PREVIEW_EXIT } from "../../exit";
 import { useEffect, useState } from "react";
 import InfoTip from "@/components/InfoTip";
 import { isMobileDevice, PushPhoneGuide } from "@/components/admin/PushNotifySetting";
@@ -330,15 +330,15 @@ export default function PreviewMyInfoTab({ onNotice }: Props) {
         </div>
       </div>
 
-      {/* 로그아웃 — 실제 화면처럼 내 정보 맨 아래 (미리보기는 미리보기 처음으로) */}
+      {/* 로그아웃 — 실제 화면처럼 내 정보 맨 아래 (미리보기는 랜딩 홈화면으로) */}
       <div className="bg-white -mx-4 md:mx-0 py-5 px-4 md:rounded-2xl md:p-6">
         <div className="max-w-md">
-          <Link
-            href="/preview"
+          <a
+            href={PREVIEW_EXIT}
             className="inline-block shrink-0 px-4 py-2 rounded-lg border border-gray-200 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
           >
             로그아웃
-          </Link>
+          </a>
         </div>
       </div>
     </div>

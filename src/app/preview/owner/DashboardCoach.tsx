@@ -57,6 +57,13 @@ const STEPS: CoachStep[] = [
     body: "접수된 예약을 한곳에서 관리해요.",
   },
   {
+    selectors: tab("inquiries"),
+    pad: 0,
+    onEnter: () => revealTab("inquiries"),
+    title: "문의 관리",
+    body: "손님 문의는 AI가 먼저 답하고,\n사장님만 아는 질문만 여기로 모아 보여줘요.",
+  },
+  {
     selectors: tab("products"),
     pad: 0,
     onEnter: () => revealTab("products"),

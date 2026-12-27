@@ -5,6 +5,7 @@ import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { purgeMenuCacheByCompanyId } from "@/lib/menuCache";
 import { PLAN_PRICES } from "@/lib/constants";
 import { isBillingCycle, PLAN_CHARGE_AMOUNT } from "@/lib/billingPrice";
+import { MAIL_FOOTER } from "@/lib/billingMail";
 
 export const dynamic = "force-dynamic";
 
@@ -42,9 +43,7 @@ async function sendRefundEmail(to: string, companyName: string, plan: string | n
         </table>
         <p style="margin:20px 0 0;font-size:13px;color:#9a8a7a;">문의사항이 있으시면 contact@flo-aide.com으로 연락해주세요.</p>
       </td></tr>
-      <tr><td style="background:#faf7f2;border-top:1px solid #ede8e0;padding:20px 32px;text-align:center;">
-        <p style="margin:0;font-size:12px;color:#b0a090;">본 메일은 자동 발송된 메일입니다. · <a href="https://www.flo-aide.com" style="color:#9a7a3a;text-decoration:none;">flo-aide.com</a></p>
-      </td></tr>
+${MAIL_FOOTER}
     </table>
   </td></tr>
 </table>

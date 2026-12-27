@@ -3,6 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { menuCacheKey } from "../lib/menuCacheKey";
 import { isBillingCycle, nextCyclesRemaining, pickPromo, PROMO_CODE_COLUMNS, quoteCharge } from "../lib/billingPrice";
 import { reportOpsAlert } from "../lib/opsAlert";
+import { krDate, loadOwner, renewDowngradedMail, renewFailedMail, renewSuccessMail, sendMail, trialEndedMail, trialEndingMail } from "../lib/billingMail";
 
 // 정기결제 자동 갱신 — 구독 1건당 Workflow 인스턴스 1개.
 // 각 step의 결과는 Cloudflare가 기억하므로, 중간에 실패해서 재실행돼도 이미 끝난 결제 step은 다시 실행되지 않는다.
@@ -17,6 +18,8 @@ export interface BillingEnv {
   BILLING_RENEW: WorkflowBinding<BillingRenewParams>;
   /** 공개 메뉴판 캐시 (구독 해지 시 "서비스 중지"가 바로 보이도록 비운다) */
   MENU_CACHE?: { delete(key: string): Promise<void> };
+  /** 사장님 안내 메일(Resend) — 없으면 메일만 건너뛴다 */
+  RESEND_API_KEY?: string;
 }
 
 interface WorkflowBinding<T> {
@@ -102,6 +105,49 @@ async function downgrade(db: SupabaseClient, companyId: string, env: BillingEnv)
   }
 }
 
+// 사장님께 메일 — 결제·체험 처리 자체는 메일 실패와 상관없이 끝나야 하므로 여기서 던지지 않는다
+type Mail = { subject: string; html: string };
+type Owner = NonNullable<Awaited<ReturnType<typeof loadOwner>>>;
+async function mailOwner(env: BillingEnv, companyId: string, build: (owner: Owner) => Mail) {
+  try {
+    const owner = await loadOwner(adminClient(env), companyId);
+    if (!owner) return false;
+    const mail = build(owner);
+    return await sendMail(env.RESEND_API_KEY, owner.email, mail.subject, mail.html);
+  } catch (err) {
+    console.error("[billing-renew] 사장님 메일 실패:", companyId, err instanceof Error ? err.message : err);
+    return false;
+  }
+}
+
+/** 한국 날짜 기준으로 오늘부터 iso 날짜까지 며칠 (오늘 0, 내일 1) */
+function kstDaysUntil(iso: string, now: Date) {
+  const day = (d: Date) => Math.floor((d.getTime() + 9 * 3600_000) / 86400_000);
+  return day(new Date(iso)) - day(now);
+}
+
+/** 카드 없는 무료 체험 끝나기 7일·1일 전 안내 메일 (cron이 하루 한 번 → 날마다 한 번만 해당) */
+const TRIAL_REMIND_DAYS = [7, 1];
+async function remindEndingTrials(env: BillingEnv, db: SupabaseClient, now: Date) {
+  const trials = await must(
+    db.from("company_subscriptions")
+      .select("company_id, trial_ends_at")
+      .eq("plan", "trial")
+      .is("billing_key", null)
+      .gt("trial_ends_at", now.toISOString())
+  ) as { company_id: string; trial_ends_at: string }[] | null;
+  let sent = 0;
+  for (const t of trials ?? []) {
+    const daysLeft = kstDaysUntil(t.trial_ends_at, now);
+    if (!TRIAL_REMIND_DAYS.includes(daysLeft)) continue;
+    const ok = await mailOwner(env, t.company_id, (o) =>
+      trialEndingMail({ name: o.name, slug: o.slug, daysLeft, endDate: krDate(t.trial_ends_at) })
+    );
+    if (ok) sent++;
+  }
+  if (sent) console.log(`[billing-renew] 무료체험 종료 예고 메일: ${sent}건`);
+}
+
 /** cron에서 호출: 오늘 결제할 구독마다 Workflow 인스턴스를 만든다. 이미 만들어진 인스턴스(같은 키)는 건너뛴다. */
 export async function dispatchBillingRenewals(env: BillingEnv) {
   try {
@@ -133,6 +179,7 @@ async function dispatchBillingRenewalsInner(env: BillingEnv) {
   for (const t of expiredTrials ?? []) {
     try {
       await downgrade(db, t.company_id, env);
+      await mailOwner(env, t.company_id, (o) => trialEndedMail({ name: o.name, slug: o.slug }));
     } catch (err) {
       await reportOpsAlert(db, {
         kind: "billing_renew_failed",
@@ -143,6 +190,11 @@ async function dispatchBillingRenewalsInner(env: BillingEnv) {
     }
   }
   if (expiredTrials?.length) console.log(`[billing-renew] 카드 없는 무료체험 종료: ${expiredTrials.length}건`);
+
+  // 곧 끝나는 체험 예고 — 실패해도 정기결제는 계속
+  await remindEndingTrials(env, db, now).catch((err) =>
+    console.error("[billing-renew] 체험 종료 예고 실패:", err instanceof Error ? err.message : err)
+  );
 
   const subs = await must(
     db.from("company_subscriptions")
@@ -277,7 +329,7 @@ export class BillingRenewWorkflow extends WorkflowEntrypoint<BillingEnv, Billing
 
     // 4. 결과 반영 — DB step이 실패해 재실행돼도 위 결제 step은 기억된 결과를 쓴다
     if (charge.ok) {
-      await step.do("apply renewal", async () => {
+      const nextPaymentAt = await step.do("apply renewal", async () => {
         const expiresAt = new Date(charge.chargedAt);
         expiresAt.setDate(expiresAt.getDate() + (chargePlan === "annual" ? 365 : 30));
         await must(adminClient(env).from("company_subscriptions").update({
@@ -287,7 +339,7 @@ export class BillingRenewWorkflow extends WorkflowEntrypoint<BillingEnv, Billing
           next_retry_at: null,
           discount_cycles_remaining: nextCyclesRemaining(quote, sub.discount_cycles_remaining),
         }).eq("company_id", companyId));
-        return true;
+        return expiresAt.toISOString();
       });
       await step.do("log success", async () => {
         await must(adminClient(env).from("billing_logs").insert({
@@ -306,8 +358,15 @@ export class BillingRenewWorkflow extends WorkflowEntrypoint<BillingEnv, Billing
         }));
         return true;
       });
+      // 결제 완료 메일 — step 결과를 기억하므로 Workflow가 다시 돌아도 한 번만 간다
+      await step.do("email charged", async () =>
+        mailOwner(env, companyId, (o) => renewSuccessMail({
+          name: o.name, slug: o.slug, planLabel, amount, discounted: quote.discountAmount > 0, nextDate: krDate(nextPaymentAt),
+        }))
+      );
       return { result: "charged", amount };
     }
+    const failReason = charge.message ?? "카드사에서 결제를 승인하지 않았습니다.";
 
     await step.do("log failure", async () => {
       await must(adminClient(env).from("billing_logs").insert({
@@ -333,6 +392,9 @@ export class BillingRenewWorkflow extends WorkflowEntrypoint<BillingEnv, Billing
         await downgrade(adminClient(env), companyId, env);
         return true;
       });
+      await step.do("email downgraded", async () =>
+        mailOwner(env, companyId, (o) => renewDowngradedMail({ name: o.name, slug: o.slug, reason: failReason }))
+      );
       return { result: "downgraded" };
     }
 
@@ -346,6 +408,13 @@ export class BillingRenewWorkflow extends WorkflowEntrypoint<BillingEnv, Billing
       }).eq("company_id", companyId));
       return true;
     });
+    // 1·2회차 실패 — 내일 다시 시도 (2회차면 마지막 시도 예고)
+    await step.do("email retry", async () =>
+      mailOwner(env, companyId, (o) => renewFailedMail({
+        name: o.name, slug: o.slug, planLabel, reason: failReason,
+        attempt: nextRetryCount, totalRetries: MAX_RETRIES - 1, last: nextRetryCount === MAX_RETRIES - 1,
+      }))
+    );
     return { result: "retry scheduled", nextRetryCount };
   }
 }

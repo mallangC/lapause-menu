@@ -473,7 +473,7 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
         </div>
       )}
 
-      {/* 카드 없이 쓰는 무료 체험 — 남은 날을 늘 보여 주고, 7일 이하로 남으면 붉게 */}
+      {/* 카드 없이 쓰는 무료 체험 — 남은 날을 늘 보여 주고, 7일 이하로 남으면 붉게 + 구독하지 않으면 메뉴판이 잠긴다는 안내 */}
       {plan === "trial" && (() => {
         const daysLeft = trialDaysLeft(trialEndsAt);
         const warn = daysLeft <= TRIAL_WARN_DAYS;
@@ -484,11 +484,15 @@ export default function DashboardClient({ slug, userId, userEmail, isOAuth, prof
             <div className="max-w-6xl mx-auto px-4 py-1.5 flex items-center justify-center gap-2.5 text-center">
               <p className="text-[13px] break-keep truncate">
                 <span className="font-semibold">무료 체험 D-{daysLeft}</span>
-                {endLabel && (
+                {endLabel && (warn ? (
+                  <span className="opacity-90">
+                    {" "}· <span className="hidden sm:inline">{endLabel}까지 </span>구독하지 않으면 <span className="hidden sm:inline">손님 </span>메뉴판이 잠겨요
+                  </span>
+                ) : (
                   <span className="opacity-90">
                     {" "}· {endLabel}까지<span className="sm:hidden"> 무료</span><span className="hidden sm:inline"> 모든 기능을 무료로 이용할 수 있어요</span>
                   </span>
-                )}
+                ))}
               </p>
               <button
                 type="button"

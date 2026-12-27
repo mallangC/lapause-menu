@@ -1,6 +1,6 @@
 "use client";
 
-// 사장님 화면 공용 날짜·시간 입력 — 영업 설정(휴무일·영업시간 변경), 메뉴 설정(시즌 예약 마감)
+// 사장님 화면 공용 날짜·시간 입력 — 영업 설정(휴무일·영업시간 변경), 메뉴 설정(시즌 받는 날·주문 마감)
 import { useEffect, useRef, useState } from "react";
 import DatePicker, { registerLocale } from "react-datepicker";
 import { ko } from "date-fns/locale";
@@ -11,14 +11,16 @@ registerLocale("ko", ko);
 const HOURS = Array.from({ length: 18 }, (_, i) => String(i + 6).padStart(2, "0"));
 const MINUTES = ["00", "30"];
 
-export function DateField({ value, onChange, placeholder }: { value: Date | null; onChange: (d: Date | null) => void; placeholder?: string }) {
+/** minDate — 고를 수 있는 첫날 (기본 오늘) */
+export function DateField({ value, onChange, placeholder, minDate }: { value: Date | null; onChange: (d: Date | null) => void; placeholder?: string; minDate?: Date }) {
   return (
     <DatePicker
       locale="ko"
       selected={value}
       onChange={onChange}
       dateFormat="yy년 M월 d일 (eee)"
-      minDate={new Date()}
+      minDate={minDate && minDate > new Date() ? minDate : new Date()}
+      openToDate={value ?? (minDate && minDate > new Date() ? minDate : undefined)}
       placeholderText={placeholder ?? "날짜를 선택해주세요"}
       className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-gray-500 bg-white cursor-pointer"
       wrapperClassName="w-full"

@@ -20,6 +20,8 @@ export interface CartItem {
   options?: string[];
   /** 고른 상품 옵션 글 (장바구니·주문서에 보여 준다) */
   optionsLabel?: string | null;
+  /** 시즌 받는 날 — 담을 때의 값 (함께 담을 수 있는지 담는 순간 확인용. 주문 마지막 단계·서버는 지금 설정으로 다시 본다) */
+  receive_range?: { from?: string; to?: string };
   quantity: number;
   shoppingBagCount: number;
   preservativeCount: number;

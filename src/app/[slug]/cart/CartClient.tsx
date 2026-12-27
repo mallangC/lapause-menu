@@ -12,6 +12,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import StoreHeader from "@/components/main/StoreHeader";
 import { useCart } from "@/hooks/useCart";
 import FlowerNoticeModal, { type ColorRule } from "@/components/FlowerNoticeModal";
+import { combineRanges, rangePhrase, type ReceiveRange } from "@/lib/seasonReceive";
 
 interface CartClientProps {
   slug: string;
@@ -29,6 +30,8 @@ interface CartClientProps {
   colorRule?: ColorRule | null;
   /** 색을 고르지 않는 상품 id (시즌·바로 구매) */
   noColorProductIds?: string[];
+  /** 시즌 받는 날 { 상품 id: 범위 } — 지금 설정 (선택한 상품이 함께 받을 수 있는 날 안내) */
+  receiveRanges?: Record<string, ReceiveRange>;
 }
 
 export default function CartClient({
@@ -45,6 +48,7 @@ export default function CartClient({
   messageCardPrice,
   colorRule = null,
   noColorProductIds = [],
+  receiveRanges = {},
 }: CartClientProps) {
   const router = useRouter();
   // ?direct=1 — 상품 상세에서 수량 2개 이상으로 바로 예약하는 화면. 장바구니와 같은 화면·로직을 쓰지만 저장소가 따로라 담아둔 장바구니는 그대로다
@@ -53,6 +57,9 @@ export default function CartClient({
   const [expandedCard, setExpandedCard] = useState<string | null>(null);
   const [noticeOpen, setNoticeOpen] = useState(false);
   const checkoutPath = `/${slug}/cart/checkout${direct ? "?direct=1" : ""}`;
+  // 시즌 받는 날 — 선택한 상품이 함께 받을 수 있는 날 (undefined: 제한 없음, null: 겹치는 날 없음 → 주문 막음)
+  const pickRange = combineRanges(checkedItems.map((i) => receiveRanges[i.productId]));
+  const rangeMixed = !!pickRange && checkedItems.some((i) => !receiveRanges[i.productId]);
   const goCheckout = () => router.push(checkoutPath);
   // 장바구니 다음 화면은 주문서뿐이라 들어오자마자 미리 받아 둔다 (배포 환경에서만 동작)
   useEffect(() => { router.prefetch(checkoutPath); }, [router, checkoutPath]);
@@ -93,6 +100,17 @@ export default function CartClient({
           <h1 className="text-lg font-semibold text-gray-900">{direct ? "바로 예약하기" : "장바구니"}</h1>
           {!direct && <button onClick={clearCart} className="text-xs text-gray-400 hover:text-gray-600 transition-colors">전체 삭제</button>}
         </div>
+
+        {/* 시즌 받는 날 안내 — 선택한 상품에 받는 날이 정해진 시즌 상품이 있을 때 */}
+        {pickRange === null ? (
+          <p className="mb-3 px-4 py-3 rounded-2xl bg-red-50 text-sm text-red-500 leading-relaxed break-keep">
+            받는 날이 겹치지 않는 시즌 상품이 함께 선택돼 있어요. 하나씩 선택해 따로 주문해 주세요.
+          </p>
+        ) : pickRange ? (
+          <p className="mb-3 px-4 py-3 rounded-2xl bg-white text-sm text-gold-700 leading-relaxed break-keep">
+            {rangeMixed ? `시즌 상품이 함께 있어 ${rangePhrase(pickRange)} 받을 수 있어요` : `시즌 상품이라 ${rangePhrase(pickRange)} 받을 수 있어요`}
+          </p>
+        ) : null}
 
         <div className="space-y-3">
           {items.map((item) => {
@@ -334,7 +352,7 @@ export default function CartClient({
             <p className="text-lg font-bold text-gray-900">{totalPrice.toLocaleString()}원</p>
           </div>
           <button
-            disabled={checkedItems.length === 0}
+            disabled={checkedItems.length === 0 || pickRange === null}
             // 장바구니 주문은 여기서 생화 안내를 확인받는다 (바로 예약은 상품 상세에서 이미 확인함)
             onClick={() => {
               if (direct) return goCheckout();

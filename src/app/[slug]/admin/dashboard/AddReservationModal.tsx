@@ -472,7 +472,11 @@ export default function AddReservationModal({
       if (r.purpose) { setPurpose(r.purpose); if (r.purpose !== "기타") setPurposeCustom(""); }
       if (r.recipientGender || r.recipientAge || r.relationship || r.mood || r.purpose) setShowExtra(true);
       // 요청 사항 — 이미 적어 둔 게 있으면 아래에 이어서
-      if (r.requests) setRequests((prev) => (prev.trim() ? `${prev.trim()}\n${r.requests}` : r.requests!));
+      // 받는 분 연령대·성별은 칸에만 들어가고 요청 사항에서 빠지지 않게 — AI가 안 남겼으면 한 줄 더한다
+      let reqText = r.requests?.trim() ?? "";
+      const who = [r.recipientAge, r.recipientGender].filter((v): v is string => !!v && !reqText.includes(v));
+      if (who.length > 0 && !/받는\s*분/.test(reqText)) reqText = [`받는 분: ${who.join(" ")}`, reqText].filter(Boolean).join("\n");
+      if (reqText) setRequests((prev) => (prev.trim() ? `${prev.trim()}\n${reqText}` : reqText));
       // 상품 — 여러 개 주문이면 상품마다 한 칸씩 (카드 문구·메모가 상품별로 묶여 온다)
       if (r.items && r.items.length > 1) {
         // (칸이 여러 개 — 칸마다 수량도 함께)

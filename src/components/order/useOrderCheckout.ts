@@ -18,6 +18,7 @@ import { readTrafficSource } from "@/lib/trafficSource";
 import { getVisitorId } from "@/lib/visitor";
 import { PHOTO_PRODUCT_ID, STYLE_PRODUCT_ID, isVirtualProductId, photoOrderKey, readPhotoOrder } from "@/lib/styleOrder";
 import { ymd, type ConsultForm, type OrderProduct } from "./orderTypes";
+import { combineRanges, inRange, type ReceiveRange } from "@/lib/seasonReceive";
 
 // 주문 마지막 페이지 — 모든 주문 경로가 같은 화면을 쓴다
 // · 상품 1개(single): 추천 주문 · 사장님 스타일 · 사진 주문 · 상품 상세 바로 예약(1개) → /api/reservation
@@ -132,6 +133,8 @@ export interface OrderCheckoutProps {
   seasonalProductIds?: string[];
   /** 바로 구매 메뉴 상품 — 이미 만들어 둔 상품 (제작시간 없음 · 꽃 색 고르기 없음 · 무인 픽업) */
   instantProductIds?: string[];
+  /** 시즌 받는 날 { 상품 id: 범위 } — 받는 날을 정한 시즌 상품만. 주문 상품이 모두 받을 수 있는 날만 고를 수 있다 */
+  receiveRanges?: Record<string, ReceiveRange>;
   /** 무인 픽업 — 바로 구매 상품만 담긴 주문이면 영업시간 밖 이 시간에도 가져갈 수 있다 */
   unattended?: Unattended;
   // 매장 설정
@@ -183,7 +186,7 @@ export const cartLineAmount = (i: CartItem, prices: { bag: number; preservative:
  */
 export function useOrderCheckout(props: OrderCheckoutProps) {
   const {
-    slug, companyName, notificationEmail = null, order: orderProp, returning, draftKey, header, stepBar, themeVars, initialRequests = "", onRestore, onPaid, keepScrollOnDone = false, emptyFallback, seasonalProductIds = [], instantProductIds = [], unattended = UNATTENDED_OFF,
+    slug, companyName, notificationEmail = null, order: orderProp, returning, draftKey, header, stepBar, themeVars, initialRequests = "", onRestore, onPaid, keepScrollOnDone = false, emptyFallback, seasonalProductIds = [], instantProductIds = [], receiveRanges = {}, unattended = UNATTENDED_OFF,
     businessHours, closedDates, dateOverrides = {}, minLeadTimes, consultNotice, storeAddress, deliveryEnabled, deliveryFees,
     messageCardEnabled, messageCardPrice, shoppingBagEnabled, shoppingBagPrice, preservativeEnabled, preservativePrice,
     todayColors, colorLeadDays, colorPickEnabled, colorMinPrice, afterHours, transferAvailable, isDemo,
@@ -333,13 +336,44 @@ export function useOrderCheckout(props: OrderCheckoutProps) {
   };
 
   // ── 날짜·시간 ──
-  // 고를 수 있는 날: 휴무 요일·휴무일 제외, 오늘부터 30일, 배송은 오늘 제외
+  // 시즌 받는 날 — 주문 상품이 모두 받을 수 있는 날 (undefined: 제한 없음, null: 겹치는 날 없음)
+  const orderRange = combineRanges(orderIds.map((id) => receiveRanges[id]));
+  const rangeConflict = orderRange === null;
+  // 받는 날이 정해진 시즌 상품과 그렇지 않은 상품이 함께 있는지 (안내 문구를 다르게)
+  const rangeMixed = !!orderRange && orderIds.some((id) => !receiveRanges[id]);
+  // 고를 수 있는 날: 휴무 요일·휴무일 제외, 오늘부터 30일(받는 날이 정해졌으면 그 끝까지), 배송은 오늘 제외, 시즌 받는 날 안
   const dateAllowed = (date: Date) => {
+    if (rangeConflict) return false;
+    if (!inRange(ymd(date), orderRange)) return false;
     if (businessHours[String(date.getDay())]?.closed) return false;
     if (closedDates.includes(ymd(date))) return false;
     if (form.deliveryType === "배송" && ymd(date) === ymd(new Date())) return false;
     return true;
   };
+  // 달력 끝 — 보통 오늘부터 30일, 받는 날이 그보다 뒤면 받는 날 끝까지 (끝이 없으면 시작부터 30일)
+  const maxPickDate = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 30);
+    if (orderRange?.to) {
+      const to = new Date(`${orderRange.to}T00:00:00`);
+      return to > d ? to : d;
+    }
+    if (orderRange?.from) {
+      const from = new Date(`${orderRange.from}T00:00:00`);
+      from.setDate(from.getDate() + 30);
+      return from > d ? from : d;
+    }
+    return d;
+  })();
+  // 고른 날이 받는 날 밖이면 — 받는 날 첫날로 옮기고(고를 수 있으면), 아니면 비워서 다시 고르게
+  const rangeKey = rangeConflict ? "conflict" : orderRange ? `${orderRange.from ?? ""}~${orderRange.to ?? ""}` : "";
+  useEffect(() => {
+    if (!rangeKey || !selectedDate || dateAllowed(selectedDate)) return;
+    const first = orderRange?.from ? new Date(`${orderRange.from}T00:00:00`) : null;
+    setSelectedDate(first && first > new Date() && dateAllowed(first) ? first : null);
+    set("desiredTime", "");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rangeKey]);
   const now = new Date();
   const day = selectedDate ? resolveDayHours(selectedDate, businessHours, dateOverrides) : null;
   const isToday = !!selectedDate && ymd(selectedDate) === ymd(now);
@@ -648,7 +682,7 @@ export function useOrderCheckout(props: OrderCheckoutProps) {
     if (digits < 10 || digits > 11) e.phone = true;
     if (!form.deliveryType) e.deliveryType = true;
     if (form.deliveryType === "배송" && (!recipientName || !recipientPhone || !address)) e.deliveryInfo = true;
-    if (!desiredDate) e.date = true;
+    if (!desiredDate || (selectedDate && (rangeConflict || !inRange(desiredDate, orderRange)))) e.date = true;
     if (desiredDate && !form.desiredTime) e.time = true;
     if (needsColor && !form.preparedColor) e.color = true;
     if (paymentMethod === "transfer" && cashReceipt.type !== "신청 안 함" && cashReceiptError(cashReceipt)) e.receipt = true;
@@ -666,7 +700,7 @@ export function useOrderCheckout(props: OrderCheckoutProps) {
 
 
   return {
-    restoredOrder, setRestoredOrder, order, single, cart, product, quantity, isPhotoOrder, isStyleOrder, form, setForm, set, selectedDate, setSelectedDate, desiredDate, name, setName, phone, setPhone, recipientName, setRecipientName, recipientPhone, setRecipientPhone, address, setAddress, addressDetail, setAddressDetail, deliveryFee, setDeliveryFee, deliveryDistance, setDeliveryDistance, distanceLoading, setDistanceLoading, messageCardCount, setMessageCardCount, shoppingBagCount, setShoppingBagCount, preservativeCount, setPreservativeCount, messageCardContents, setMessageCardContents, privacyAgreed, setPrivacyAgreed, cancellationAgreed, setCancellationAgreed, noticeAgreed, setNoticeAgreed, paymentMethod, setPaymentMethod, cashReceipt, setCashReceipt, fe, setFe, clearFe, submitting, setSubmitting, error, setError, processing, setProcessing, done, setDone, widgetReady, setWidgetReady, widgetRef, paymentOrderId, photoData, setPhotoData, refNotice, refName, refPhone, refDeliveryType, refDeliveryInfo, refDate, refTime, refPayment, refAgreement, effMsg, effBag, effPreservative, optionPrices, checkedItems, msgCardAmt, bagAmt, preservativeAmt, goodsAmt, deliveryAmt, finalPrice, lines, hasSeasonal, colorMode, needsColor, photoNoColorNotice, colorAmount, pickAddress, dateAllowed, now, day, isToday, itemTypes, leadHours, minTimeDate, leadOverflow, leadStart, slots, extraSlots, extraNote, extraNoteTitle, allInstant, restore, readDraft, send, finish, makeDraft, submit, confirm,
+    restoredOrder, setRestoredOrder, order, single, cart, product, quantity, isPhotoOrder, isStyleOrder, form, setForm, set, selectedDate, setSelectedDate, desiredDate, name, setName, phone, setPhone, recipientName, setRecipientName, recipientPhone, setRecipientPhone, address, setAddress, addressDetail, setAddressDetail, deliveryFee, setDeliveryFee, deliveryDistance, setDeliveryDistance, distanceLoading, setDistanceLoading, messageCardCount, setMessageCardCount, shoppingBagCount, setShoppingBagCount, preservativeCount, setPreservativeCount, messageCardContents, setMessageCardContents, privacyAgreed, setPrivacyAgreed, cancellationAgreed, setCancellationAgreed, noticeAgreed, setNoticeAgreed, paymentMethod, setPaymentMethod, cashReceipt, setCashReceipt, fe, setFe, clearFe, submitting, setSubmitting, error, setError, processing, setProcessing, done, setDone, widgetReady, setWidgetReady, widgetRef, paymentOrderId, photoData, setPhotoData, refNotice, refName, refPhone, refDeliveryType, refDeliveryInfo, refDate, refTime, refPayment, refAgreement, effMsg, effBag, effPreservative, optionPrices, checkedItems, msgCardAmt, bagAmt, preservativeAmt, goodsAmt, deliveryAmt, finalPrice, lines, hasSeasonal, colorMode, needsColor, photoNoColorNotice, colorAmount, pickAddress, dateAllowed, maxPickDate, orderRange, rangeConflict, rangeMixed, now, day, isToday, itemTypes, leadHours, minTimeDate, leadOverflow, leadStart, slots, extraSlots, extraNote, extraNoteTitle, allInstant, restore, readDraft, send, finish, makeDraft, submit, confirm,
   };
 }
 

@@ -8,6 +8,7 @@ import { FLOWER_COLOR_MAP, BADGE_COLORS } from "@/lib/constants";
 import { useCart } from "@/hooks/useCart";
 import { applyOptions, cartLineKey, defaultSelection, missingRequired, normalizeOptions } from "@/lib/productOptions";
 import { deadlineBadge, unavailableLabel } from "@/lib/seasonDeadline";
+import { useCartRangeGuard } from "@/components/main/CartRangeGuard";
 
 interface ProductCardProps {
   product: Product;
@@ -19,6 +20,8 @@ export default function ProductCard({ product, consultEnabled, slug }: ProductCa
   const router = useRouter();
   const { addItem, removeItem, items } = useCart(slug ?? "");
   const inCart = items.some((i) => i.productId === product.id);
+  // 시즌 받는 날 — 함께 받을 날이 없으면 담지 않고, 받는 날이 정해지면 짧게 안내
+  const rangeGuard = useCartRangeGuard(slug ?? "", items);
   // 품절·시즌 예약 마감 — 메뉴에는 보이지만 담기는 막는다
   const unavailable = unavailableLabel(product);
   // 시즌 예약 마감 임박 — 3일 전부터 '마감 D-n' / '오늘 마감'
@@ -36,6 +39,7 @@ export default function ProductCard({ product, consultEnabled, slug }: ProductCa
         router.push(`/${slug}/products/${product.id}`);
         return;
       }
+      if (!rangeGuard.check(product.receive_range)) return;
       // 상품 옵션은 기본 선택으로 담는다 (바꾸려면 상품 상세에서)
       const optioned = applyOptions(product);
       addItem({
@@ -50,6 +54,7 @@ export default function ProductCard({ product, consultEnabled, slug }: ProductCa
         bag_included: product.bag_included,
         message_card_unavailable: product.message_card_unavailable ?? false,
         preservative_unavailable: product.preservative_unavailable ?? false,
+        receive_range: product.receive_range,
       });
     }
   };
@@ -59,6 +64,7 @@ export default function ProductCard({ product, consultEnabled, slug }: ProductCa
       className="cursor-pointer group bg-white"
       onClick={() => router.push(`/${slug}/products/${product.id}`)}
     >
+      {rangeGuard.element}
       {/* 이미지 */}
       <div className="relative aspect-square bg-white overflow-hidden">
         {product.image_url ? (

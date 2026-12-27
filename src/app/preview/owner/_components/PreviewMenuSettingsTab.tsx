@@ -5,7 +5,8 @@ import { PRODUCT_TYPES, SEASONS } from "@/lib/constants";
 import { sortByOrder } from "@/lib/productTypes";
 import SortableChips, { type ChipItem } from "@/components/admin/SortableChips";
 import { DateField, TimeDropdown } from "@/components/admin/DateTimeFields";
-import { formatDeadline, isDeadlinePassed, type SeasonDeadlines } from "@/lib/seasonDeadline";
+import { deadlineClosesAt, formatDeadline, isDeadlinePassed, type SeasonDeadlines } from "@/lib/seasonDeadline";
+import { formatRange, isRangeOver, rangePhrase, type ReceiveRange, type SeasonReceiveRanges } from "@/lib/seasonReceive";
 
 type CustomCategory = { id: string; category_type: "product_type" | "season"; name: string; hidden: boolean };
 
@@ -36,6 +37,7 @@ export default function PreviewMenuSettingsTab() {
   const [seasonOrder, setSeasonOrder] = useState<string[]>([]);
   // 시즌 칩을 누르면 여는 설정 창 — 이름·숨김·예약 마감 (실제와 같게, 화면 안에서만)
   const [seasonDeadlines, setSeasonDeadlines] = useState<SeasonDeadlines>({});
+  const [seasonRanges, setSeasonRanges] = useState<SeasonReceiveRanges>({});
   const [editingSeason, setEditingSeason] = useState<string | null>(null);
   const [seasonNameDraft, setSeasonNameDraft] = useState("");
 
@@ -102,6 +104,13 @@ export default function PreviewMenuSettingsTab() {
     else delete next[name];
     setSeasonDeadlines(next);
   };
+  const saveSeasonRange = (name: string, range: ReceiveRange) => {
+    if (range.from && range.to && range.from > range.to) return;
+    const next = { ...seasonRanges };
+    if (range.from || range.to) next[name] = { ...(range.from ? { from: range.from } : {}), ...(range.to ? { to: range.to } : {}) };
+    else delete next[name];
+    setSeasonRanges(next);
+  };
   /** 새 시즌 이름 확인 — 실제 화면과 같은 규칙 */
   const seasonRenameDup = (current: string, next: string) => {
     const key = next.replace(/\s+/g, "");
@@ -143,6 +152,13 @@ export default function PreviewMenuSettingsTab() {
       delete deadlines[oldName];
     }
     setSeasonDeadlines(deadlines);
+    const ranges = { ...seasonRanges };
+    delete ranges[finalName];
+    if (oldName in ranges) {
+      ranges[finalName] = ranges[oldName];
+      delete ranges[oldName];
+    }
+    setSeasonRanges(ranges);
     setEditingSeason(finalName);
     setSeasonNameDraft(finalName);
   };
@@ -174,7 +190,7 @@ export default function PreviewMenuSettingsTab() {
   });
   /** 시즌 칩 — 누르면 설정 창(이름·숨김·예약 마감)을 연다 */
   const seasonChip = (name: string, hidden: boolean, onDelete: () => void) =>
-    chip(name, hidden, () => openSeason(name), onDelete, isDeadlinePassed(seasonDeadlines[name]), "누르면 이름·숨김·예약 마감 설정");
+    chip(name, hidden, () => openSeason(name), onDelete, isDeadlinePassed(seasonDeadlines[name]) || isRangeOver(seasonRanges[name]), "누르면 이름·숨김·수령 가능한 날·주문 마감 설정");
   const customChip = (cat: CustomCategory) =>
     cat.category_type === "season"
       ? seasonChip(cat.name, cat.hidden, () => deleteCategory(cat.id))
@@ -208,7 +224,7 @@ export default function PreviewMenuSettingsTab() {
     <div className="space-y-4">
       <div>
         <h2 className="text-xl font-medium text-gray-900 mb-1">메뉴 설정</h2>
-        <p className="text-xs text-gray-400 break-keep">상품 유형은 누르면 메뉴에서 숨김 · 시즌은 누르면 이름·숨김·예약 마감 설정 · 왼쪽 ⠿를 끌어서 순서 변경</p>
+        <p className="text-xs text-gray-400 break-keep">상품 유형은 누르면 메뉴에서 숨김 · 시즌은 누르면 이름·숨김·수령 가능한 날·주문 마감 설정 · 왼쪽 ⠿를 끌어서 순서 변경</p>
       </div>
       <div data-coach="mn-all" className="bg-white -mx-4 md:mx-0 py-5 px-4 md:rounded-2xl md:p-6">
         <div className="space-y-8">
@@ -312,6 +328,9 @@ export default function PreviewMenuSettingsTab() {
         const value = seasonDeadlines[name];
         const [date = "", time = ""] = value ? value.split("T") : [];
         const passed = isDeadlinePassed(value);
+        const range = seasonRanges[name];
+        const rangeOver = isRangeOver(range);
+        const deadlineAfterRange = !!value && !!range?.to && deadlineClosesAt(value) > new Date(`${range.to}T00:00:00+09:00`).getTime() + 24 * 60 * 60 * 1000;
         const close = () => setEditingSeason(null);
         const draft = seasonNameDraft.trim().replace(/\s+/g, " ");
         const nameChanged = !!draft && draft !== name;
@@ -372,7 +391,52 @@ export default function PreviewMenuSettingsTab() {
 
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-medium text-gray-800">예약 마감</p>
+                  <p className="text-sm font-medium text-gray-800">수령 가능한 날</p>
+                  {range ? (
+                    <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${rangeOver ? "bg-red-50 text-red-500" : "bg-gold-50 text-gold-600"}`}>
+                      {rangeOver ? "지남" : formatRange(range)}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-gray-400">제한 없음</span>
+                  )}
+                </div>
+                <p className="text-xs text-gray-400 mt-1 break-keep">손님이 수령 날짜로 고를 수 있는 날이에요</p>
+                <div className="grid grid-cols-2 gap-2 mt-3">
+                  <div>
+                    <span className="block text-xs text-gray-500 mb-1">시작 (선택)</span>
+                    <DateField
+                      value={range?.from ? new Date(`${range.from}T00:00:00`) : null}
+                      onChange={(d) => {
+                        const from = d ? toDateStr(d) : undefined;
+                        saveSeasonRange(name, { from, to: from && range?.to && range.to < from ? undefined : range?.to });
+                      }}
+                      placeholder="오늘부터"
+                    />
+                  </div>
+                  <div>
+                    <span className="block text-xs text-gray-500 mb-1">끝 (선택)</span>
+                    <DateField
+                      value={range?.to ? new Date(`${range.to}T00:00:00`) : null}
+                      onChange={(d) => saveSeasonRange(name, { from: range?.from, to: d ? toDateStr(d) : undefined })}
+                      minDate={range?.from ? new Date(`${range.from}T00:00:00`) : undefined}
+                      placeholder="끝 없음"
+                    />
+                  </div>
+                </div>
+                {range && (
+                  <button
+                    type="button"
+                    onClick={() => saveSeasonRange(name, {})}
+                    className="mt-2 text-xs text-gray-400 hover:text-gray-600 underline underline-offset-2"
+                  >
+                    수령 가능한 날 해제
+                  </button>
+                )}
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-medium text-gray-800">주문 마감</p>
                   {value ? (
                     <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${passed ? "bg-red-50 text-red-500" : "bg-gold-50 text-gold-600"}`}>
                       {passed ? "마감됨" : `${formatDeadline(value)}${time ? "" : " 23:59"}까지`}
@@ -381,6 +445,7 @@ export default function PreviewMenuSettingsTab() {
                     <span className="text-xs text-gray-400">마감 없음</span>
                   )}
                 </div>
+                <p className="text-xs text-gray-400 mt-1 break-keep">이 시각이 지나면 주문을 받지 않아요</p>
                 <div className="grid grid-cols-2 gap-2 mt-3">
                   <div>
                     <span className="block text-xs text-gray-500 mb-1">날짜</span>
@@ -404,7 +469,15 @@ export default function PreviewMenuSettingsTab() {
                     마감 해제
                   </button>
                 )}
+                {deadlineAfterRange && <p className="text-xs text-red-500 mt-2 break-keep">주문 마감이 수령 가능한 마지막 날보다 늦어요. 수령 가능한 날이 끝나면 주문도 함께 마감돼요.</p>}
               </div>
+
+              {(range || value) && !passed && !rangeOver && (
+                <p className="px-3 py-2.5 rounded-lg bg-gray-50 text-xs text-gray-600 leading-relaxed break-keep">
+                  손님은{value ? ` ${formatDeadline(value)}${time ? "" : " 23:59"}까지 주문할 수 있고` : ""}
+                  {range ? ` ${rangePhrase(range)} 수령 날짜를 골라요.` : " 수령 날짜는 지금처럼 골라요."}
+                </p>
+              )}
 
               <button
                 type="button"

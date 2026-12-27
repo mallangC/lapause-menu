@@ -12,7 +12,8 @@ import { openLeadKey } from "@/lib/openLead";
 import SortableChips, { type ChipItem } from "@/components/admin/SortableChips";
 import InstantMenuSettings from "./InstantMenuSettings";
 import { DateField, TimeDropdown } from "@/components/admin/DateTimeFields";
-import { formatDeadline, isDeadlinePassed, readSeasonDeadlines, type SeasonDeadlines } from "@/lib/seasonDeadline";
+import { deadlineClosesAt, formatDeadline, isDeadlinePassed, readSeasonDeadlines, type SeasonDeadlines } from "@/lib/seasonDeadline";
+import { formatRange, isRangeOver, rangePhrase, readSeasonReceiveRanges, type ReceiveRange, type SeasonReceiveRanges } from "@/lib/seasonReceive";
 
 interface Props {
   companyId: string;
@@ -53,6 +54,8 @@ export default function MenuSettingsTab({ companyId, initialHiddenProductTypes, 
   // 시즌 예약 마감 — { 시즌 이름: "YYYY-MM-DD" | "YYYY-MM-DDTHH:mm" } (숨김과 별개, 숨긴 시즌에도 정할 수 있다)
   const [seasonDeadlines, setSeasonDeadlines] = useState<SeasonDeadlines>({});
   const [deadlineError, setDeadlineError] = useState(false);
+  // 시즌 받는 날 — { 시즌 이름: { from?, to? } } (손님이 받는 날로 고를 수 있는 날짜, 주문 마감과 별개)
+  const [seasonRanges, setSeasonRanges] = useState<SeasonReceiveRanges>({});
   // 시즌 칩을 누르면 여는 설정 창 — 숨김·예약 마감
   const [editingSeason, setEditingSeason] = useState<string | null>(null);
   // 시즌 설정 창의 이름 입력칸
@@ -65,12 +68,13 @@ export default function MenuSettingsTab({ companyId, initialHiddenProductTypes, 
     supabase.from("company_categories").select("*").eq("company_id", companyId).then(({ data }) => {
       if (data) setCustomCategories(data as CustomCategory[]);
     });
-    supabase.from("company_settings").select("product_type_order, season_order, removed_product_types, removed_seasons, season_deadlines").eq("company_id", companyId).maybeSingle().then(({ data }) => {
+    supabase.from("company_settings").select("product_type_order, season_order, removed_product_types, removed_seasons, season_deadlines, season_receive_ranges").eq("company_id", companyId).maybeSingle().then(({ data }) => {
       setProductTypeOrder((data?.product_type_order as string[] | null) ?? []);
       setSeasonOrder((data?.season_order as string[] | null) ?? []);
       setRemovedProductTypes((data?.removed_product_types as string[] | null) ?? []);
       setRemovedSeasons((data?.removed_seasons as string[] | null) ?? []);
       setSeasonDeadlines(readSeasonDeadlines(data?.season_deadlines));
+      setSeasonRanges(readSeasonReceiveRanges(data?.season_receive_ranges));
     });
   }, [companyId]);
 
@@ -102,9 +106,32 @@ export default function MenuSettingsTab({ companyId, initialHiddenProductTypes, 
     setDeadlineError(false);
     notifyMenuChanged();
   };
+  /** 시즌 받는 날 저장 — 시작·끝 둘 다 비우면 제한 없음. 시작이 끝보다 늦으면 저장하지 않는다 */
+  const saveSeasonRange = async (name: string, range: ReceiveRange) => {
+    if (range.from && range.to && range.from > range.to) return;
+    const next = { ...seasonRanges };
+    if (range.from || range.to) next[name] = { ...(range.from ? { from: range.from } : {}), ...(range.to ? { to: range.to } : {}) };
+    else delete next[name];
+    const prev = seasonRanges;
+    setSeasonRanges(next);
+    const { error } = await supabase.from("company_settings").update({ season_receive_ranges: next }).eq("company_id", companyId);
+    if (error) {
+      setSeasonRanges(prev);
+      setDeadlineError(true);
+      return;
+    }
+    setDeadlineError(false);
+    notifyMenuChanged();
+  };
   /** 시즌을 삭제하면 마감 시각도 지운다 (같은 이름으로 다시 추가했을 때 예전 마감이 걸리지 않게) */
   const withoutDeadline = (name: string) => {
     const next = { ...seasonDeadlines };
+    delete next[name];
+    return next;
+  };
+  /** 받는 날도 같은 이유로 지운다 */
+  const withoutRange = (name: string) => {
+    const next = { ...seasonRanges };
     delete next[name];
     return next;
   };
@@ -173,10 +200,17 @@ export default function MenuSettingsTab({ companyId, initialHiddenProductTypes, 
       setHiddenSeasons(hidden);
       setRemovedSeasons(removed);
       const dropDeadline = next.removed && name in seasonDeadlines;
+      const dropRange = next.removed && name in seasonRanges;
       if (dropDeadline) setSeasonDeadlines(withoutDeadline(name));
+      if (dropRange) setSeasonRanges(withoutRange(name));
       await supabase
         .from("company_settings")
-        .update({ hidden_seasons: hidden, removed_seasons: removed, ...(dropDeadline ? { season_deadlines: withoutDeadline(name) } : {}) })
+        .update({
+          hidden_seasons: hidden,
+          removed_seasons: removed,
+          ...(dropDeadline ? { season_deadlines: withoutDeadline(name) } : {}),
+          ...(dropRange ? { season_receive_ranges: withoutRange(name) } : {}),
+        })
         .eq("company_id", companyId);
       onSave(hiddenProductTypes, hidden);
     }
@@ -244,9 +278,18 @@ export default function MenuSettingsTab({ companyId, initialHiddenProductTypes, 
   const deleteCategory = async (id: string) => {
     const cat = customCategories.find((c) => c.id === id);
     await supabase.from("company_categories").delete().eq("id", id);
-    if (cat?.category_type === "season" && cat.name in seasonDeadlines) {
-      setSeasonDeadlines(withoutDeadline(cat.name));
-      await supabase.from("company_settings").update({ season_deadlines: withoutDeadline(cat.name) }).eq("company_id", companyId);
+    if (cat?.category_type === "season" && (cat.name in seasonDeadlines || cat.name in seasonRanges)) {
+      const dropDeadline = cat.name in seasonDeadlines;
+      const dropRange = cat.name in seasonRanges;
+      if (dropDeadline) setSeasonDeadlines(withoutDeadline(cat.name));
+      if (dropRange) setSeasonRanges(withoutRange(cat.name));
+      await supabase
+        .from("company_settings")
+        .update({
+          ...(dropDeadline ? { season_deadlines: withoutDeadline(cat.name) } : {}),
+          ...(dropRange ? { season_receive_ranges: withoutRange(cat.name) } : {}),
+        })
+        .eq("company_id", companyId);
     }
     notifyMenuChanged();
     setCustomCategories((prev) => prev.filter((c) => c.id !== id));
@@ -334,15 +377,22 @@ export default function MenuSettingsTab({ companyId, initialHiddenProductTypes, 
         deadlines[finalName] = deadlines[oldName];
         delete deadlines[oldName];
       }
-      const patch = { hidden_seasons: hidden, removed_seasons: removed, season_order: order, season_deadlines: deadlines };
+      const ranges = { ...seasonRanges };
+      delete ranges[finalName];
+      if (oldName in ranges) {
+        ranges[finalName] = ranges[oldName];
+        delete ranges[oldName];
+      }
+      const patch = { hidden_seasons: hidden, removed_seasons: removed, season_order: order, season_deadlines: deadlines, season_receive_ranges: ranges };
       const { error: settingsErr } = await supabase.from("company_settings").update(patch).eq("company_id", companyId);
       if (settingsErr) throw settingsErr;
       setHiddenSeasons(hidden);
       setRemovedSeasons(removed);
       setSeasonOrder(order);
       setSeasonDeadlines(deadlines);
+      setSeasonRanges(ranges);
       onSave(hiddenProductTypes, hidden);
-      onSettingsSaved?.({ season_order: order, season_deadlines: deadlines, removed_seasons: removed });
+      onSettingsSaved?.({ season_order: order, season_deadlines: deadlines, season_receive_ranges: ranges, removed_seasons: removed });
       onSeasonRenamed?.(oldName, finalName);
       notifyMenuChanged();
       window.dispatchEvent(new Event(PRODUCT_TYPES_CHANGED));
@@ -386,7 +436,7 @@ export default function MenuSettingsTab({ companyId, initialHiddenProductTypes, 
       : chip(cat.name, cat.hidden, () => toggleCustomHidden(cat.id), onDelete);
   /** 시즌 칩 — 누르면 설정 창(숨김·예약 마감)을 연다 */
   const seasonChip = (name: string, hidden: boolean, onDelete: () => void) =>
-    chip(name, hidden, () => openSeason(name), onDelete, isDeadlinePassed(seasonDeadlines[name]), "누르면 이름·숨김·예약 마감 설정");
+    chip(name, hidden, () => openSeason(name), onDelete, isDeadlinePassed(seasonDeadlines[name]) || isRangeOver(seasonRanges[name]), "누르면 이름·숨김·수령 가능한 날·주문 마감 설정");
 
   /** 사장님이 정한 순서대로 칩 정렬 (순서에 없는 새 항목은 뒤에) */
   const sortChips = (items: ChipItem[], order: string[]) => {
@@ -422,7 +472,7 @@ export default function MenuSettingsTab({ companyId, initialHiddenProductTypes, 
     <div className="space-y-4">
       <div>
         <h2 className="text-xl font-medium text-gray-900 mb-1">메뉴 설정</h2>
-        <p className="text-xs text-gray-400 break-keep">상품 유형은 누르면 메뉴에서 숨김 · 시즌은 누르면 이름·숨김·예약 마감 설정 · 왼쪽 ⠿를 끌어서 순서 변경</p>
+        <p className="text-xs text-gray-400 break-keep">상품 유형은 누르면 메뉴에서 숨김 · 시즌은 누르면 이름·숨김·수령 가능한 날·주문 마감 설정 · 왼쪽 ⠿를 끌어서 순서 변경</p>
       </div>
       <div className="bg-white -mx-4 md:mx-0 py-5 px-4 md:rounded-2xl md:p-6">
         <div className="space-y-8">
@@ -535,6 +585,10 @@ export default function MenuSettingsTab({ companyId, initialHiddenProductTypes, 
         const value = seasonDeadlines[name];
         const [date = "", time = ""] = value ? value.split("T") : [];
         const passed = isDeadlinePassed(value);
+        const range = seasonRanges[name];
+        const rangeOver = isRangeOver(range);
+        // 주문 마감이 받는 날 마지막 날보다 늦으면 그 마감은 의미가 없다 (받는 날 끝이 지나면 어차피 예약 마감)
+        const deadlineAfterRange = !!value && !!range?.to && deadlineClosesAt(value) > new Date(`${range.to}T00:00:00+09:00`).getTime() + 24 * 60 * 60 * 1000;
         const close = () => { if (renaming) return; setEditingSeason(null); setDeadlineError(false); setRenameError(false); };
         const draft = seasonNameDraft.trim().replace(/\s+/g, " ");
         const nameChanged = !!draft && draft !== name;
@@ -597,10 +651,57 @@ export default function MenuSettingsTab({ companyId, initialHiddenProductTypes, 
                 </button>
               </div>
 
-              {/* 예약 마감 */}
+              {/* 받는 날 — 손님이 받는 날로 고를 수 있는 날짜 */}
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-medium text-gray-800">예약 마감</p>
+                  <p className="text-sm font-medium text-gray-800">수령 가능한 날</p>
+                  {range ? (
+                    <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${rangeOver ? "bg-red-50 text-red-500" : "bg-gold-50 text-gold-600"}`}>
+                      {rangeOver ? "지남" : formatRange(range)}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-gray-400">제한 없음</span>
+                  )}
+                </div>
+                <p className="text-xs text-gray-400 mt-1 break-keep">손님이 수령 날짜로 고를 수 있는 날이에요</p>
+                <div className="grid grid-cols-2 gap-2 mt-3">
+                  <div>
+                    <span className="block text-xs text-gray-500 mb-1">시작 (선택)</span>
+                    <DateField
+                      value={range?.from ? new Date(`${range.from}T00:00:00`) : null}
+                      onChange={(d) => {
+                        const from = d ? toDateStr(d) : undefined;
+                        // 시작을 끝보다 뒤로 옮기면 끝을 비운다
+                        saveSeasonRange(name, { from, to: from && range?.to && range.to < from ? undefined : range?.to });
+                      }}
+                      placeholder="오늘부터"
+                    />
+                  </div>
+                  <div>
+                    <span className="block text-xs text-gray-500 mb-1">끝 (선택)</span>
+                    <DateField
+                      value={range?.to ? new Date(`${range.to}T00:00:00`) : null}
+                      onChange={(d) => saveSeasonRange(name, { from: range?.from, to: d ? toDateStr(d) : undefined })}
+                      minDate={range?.from ? new Date(`${range.from}T00:00:00`) : undefined}
+                      placeholder="끝 없음"
+                    />
+                  </div>
+                </div>
+                {range && (
+                  <button
+                    type="button"
+                    onClick={() => saveSeasonRange(name, {})}
+                    className="mt-2 text-xs text-gray-400 hover:text-gray-600 underline underline-offset-2"
+                  >
+                    수령 가능한 날 해제
+                  </button>
+                )}
+              </div>
+
+              {/* 주문 마감 — 이 시각이 지나면 주문을 받지 않는다 */}
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-medium text-gray-800">주문 마감</p>
                   {value ? (
                     <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${passed ? "bg-red-50 text-red-500" : "bg-gold-50 text-gold-600"}`}>
                       {passed ? "마감됨" : `${formatDeadline(value)}${time ? "" : " 23:59"}까지`}
@@ -609,6 +710,7 @@ export default function MenuSettingsTab({ companyId, initialHiddenProductTypes, 
                     <span className="text-xs text-gray-400">마감 없음</span>
                   )}
                 </div>
+                <p className="text-xs text-gray-400 mt-1 break-keep">이 시각이 지나면 주문을 받지 않아요</p>
                 <div className="grid grid-cols-2 gap-2 mt-3">
                   <div>
                     <span className="block text-xs text-gray-500 mb-1">날짜</span>
@@ -637,8 +739,17 @@ export default function MenuSettingsTab({ companyId, initialHiddenProductTypes, 
                     마감 해제
                   </button>
                 )}
+                {deadlineAfterRange && <p className="text-xs text-red-500 mt-2 break-keep">주문 마감이 수령 가능한 마지막 날보다 늦어요. 수령 가능한 날이 끝나면 주문도 함께 마감돼요.</p>}
                 {deadlineError && <p className="text-xs text-red-500 mt-2">저장하지 못했어요. 잠시 후 다시 시도해 주세요.</p>}
               </div>
+
+              {/* 손님 입장에서 한 문장으로 */}
+              {(range || value) && !passed && !rangeOver && (
+                <p className="px-3 py-2.5 rounded-lg bg-gray-50 text-xs text-gray-600 leading-relaxed break-keep">
+                  손님은{value ? ` ${formatDeadline(value)}${time ? "" : " 23:59"}까지 주문할 수 있고` : ""}
+                  {range ? ` ${rangePhrase(range)} 수령 날짜를 골라요.` : " 수령 날짜는 지금처럼 골라요."}
+                </p>
+              )}
 
               <button
                 type="button"

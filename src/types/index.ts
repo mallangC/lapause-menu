@@ -48,6 +48,8 @@ export interface Product {
   season_closed?: boolean;
   /** 예약 마감 시각 ("YYYY-MM-DD" | "YYYY-MM-DDTHH:mm") — 붙은 시즌이 모두 마감을 정했을 때 가장 늦은 것. 손님 화면에서만 붙는다 */
   season_deadline?: string;
+  /** 받는 날 범위 — 붙은 시즌이 받는 날을 정했을 때만 (lib/seasonReceive). 손님 화면에서만 붙는다 */
+  receive_range?: { from?: string; to?: string };
   created_at: string;
   bag_included: boolean;
   message_card_unavailable: boolean;

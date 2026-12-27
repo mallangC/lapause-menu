@@ -40,6 +40,8 @@ const NAV: NavGroup[] = [
       { id: "admin-reservations", label: "예약 관리" },
       { id: "admin-payment-flow", label: "결제 처리 흐름" },
       { id: "admin-products", label: "상품 관리" },
+      { id: "admin-inquiries", label: "문의 관리" },
+      { id: "admin-expenses", label: "지출 관리" },
       { id: "admin-stats", label: "통계" },
       { id: "admin-company", label: "매장 정보" },
       { id: "admin-business", label: "영업 설정" },
@@ -644,6 +646,52 @@ export default function NoticePage() {
             />
           </section>
 
+          {/* 관리자 기능 - 문의 관리 */}
+          <section id="admin-inquiries" className="scroll-mt-24 space-y-4">
+            <h2 className="text-xl font-medium text-gray-900">문의 관리</h2>
+            <p className="text-sm text-gray-500 leading-relaxed">
+              손님이 매장 첫 화면 &lsquo;궁금한 게 있어요&rsquo;에서 물어본 내용을 모아 보는 곳입니다.
+              영업시간·픽업 가능 시간·배송비·결제 방법처럼 매장 설정에 있는 내용이나 저장된 Q&amp;A로 답할 수 있는 질문은 AI가 바로 답하고, 답하지 못한 질문만 사장님께 넘어옵니다.
+            </p>
+            <div className="space-y-5">
+              <Step n={1} title="손님이 질문">손님이 첫 화면에서 질문을 남기면 AI가 매장 설정과 저장된 Q&amp;A를 보고 바로 답합니다.</Step>
+              <Step n={2} title="AI가 답하지 못한 문의는 사장님께">AI가 답할 수 없는 질문이면 손님에게 연락처를 받아 사장님께 넘깁니다. 사장님에게는 알림톡(휴대폰 알림을 켠 기기에는 휴대폰 알림도)이 가고, 대시보드 알림 종과 문의 관리 탭의 &lsquo;답변 대기&rsquo;에 표시됩니다.</Step>
+              <Step n={3} title="답변 보내기">문의를 펼쳐 &lsquo;답변 작성하기&rsquo;를 누르고 답을 적어 보내면, 손님에게 답변 도착 알림톡과 답변 보기 링크가 갑니다.</Step>
+              <Step n={4} title="Q&A로 저장">답변을 보낼 때 &lsquo;Q&amp;A로 저장&rsquo;을 체크하면 다음에 비슷한 질문이 들어왔을 때 AI가 이 답으로 안내합니다. 이 손님에게만 해당하는 답이라면 체크를 해제하세요.</Step>
+            </div>
+            <FieldList
+              items={[
+                ["필터", "답변 대기 · AI가 답한 문의 · 전체 · 답변 안 함 · 저장된 Q&A로 나눠 볼 수 있습니다. 답변 대기 숫자는 빨간색으로 표시됩니다."],
+                ["답변 안 함", "답할 필요가 없는 문의는 '답변 안 함'으로 두면 답변 대기에서 빠집니다. 손님에게는 알림이 가지 않으며, 언제든 다시 답변 대기로 되돌릴 수 있습니다."],
+                ["답변 고치기", "보낸 답변을 고치면 손님의 답변 보기 링크에 바로 반영됩니다. 알림은 다시 가지 않습니다."],
+                ["저장된 Q&A", "지금까지 저장한 Q&A를 모아 보고 고치거나 지울 수 있습니다. 영업시간·배송비처럼 매장 설정에 있는 내용은 Q&A 대신 설정을 바꿔 주세요."],
+                ["이번 달 집계", "이번 달 AI가 대신 답한 문의 수와, 문의 후 7일 안에 같은 손님이 한 주문(AI 답변 후 / 사장님 문의 후)의 건수·금액을 보여줍니다. 손님이 다른 기기로 주문하거나 방문 기록을 지우면 집계되지 않습니다."],
+                ["개인정보 보호", "문의 30일이 지나면 손님 이름·연락처는 삭제되고, 질문 본문의 개인정보는 가려진 채로 보관됩니다."],
+              ]}
+            />
+          </section>
+
+          {/* 관리자 기능 - 지출 관리 */}
+          <section id="admin-expenses" className="scroll-mt-24 space-y-4">
+            <h2 className="text-xl font-medium text-gray-900">지출 관리</h2>
+            <p className="text-sm text-gray-500 leading-relaxed">
+              꽃시장·농장 등에서 구매한 내역을 적어 두고 월별 지출을 확인하는 곳입니다. &lsquo;지출 내역&rsquo;과 &lsquo;거래처 관리&rsquo; 두 메뉴로 나뉩니다.
+            </p>
+            <div className="space-y-5">
+              <Step n={1} title="한 줄씩 빠르게 적기">분류, 상호, 품목, 갯수, 총액, 구매일을 한 줄에 적고 Enter를 누르면 저장되고 바로 다음 줄을 적을 수 있습니다. 갯수를 적으면 개당 금액이 자동으로 계산됩니다.</Step>
+              <Step n={2} title="상호는 거래처로 자동 저장">처음 적은 상호는 거래처로 저장되고, 다음부터는 상호를 입력할 때 검색 추천으로 골라 쓸 수 있습니다.</Step>
+            </div>
+            <FieldList
+              items={[
+                ["분류", "꽃&그린, 식물, 부자재, 화병&화기, 공과금, 기타 중에서 고릅니다."],
+                ["월별 보기", "‹ › 버튼으로 월을 이동하며 그달의 총지출을 확인합니다. 내역은 날짜별로 묶여 하루 합계가 함께 표시됩니다."],
+                ["필터 · 검색", "분류·거래처로 걸러 보거나 품목·상호로 검색할 수 있으며, 결과의 건수와 합계가 함께 표시됩니다."],
+                ["수정 · 삭제", "이미 적은 지출도 언제든 고치거나 지울 수 있습니다."],
+                ["거래처 관리", "거래처마다 구매 횟수, 총 구매 금액, 마지막 구매일을 확인합니다. 최근 구매순·구매 금액순·이름순으로 정렬하고, 전화번호와 구매처(예: 양재 꽃시장)를 추가로 적어 둘 수 있습니다."],
+              ]}
+            />
+          </section>
+
           {/* 관리자 기능 - 통계 */}
           <section id="admin-stats" className="scroll-mt-24 space-y-4">
             <h2 className="text-xl font-medium text-gray-900">통계 <span className="text-xs font-normal text-gray-400 ml-1">판매 기능 활성화 시</span></h2>
@@ -705,13 +753,19 @@ export default function NoticePage() {
             <div className="space-y-3">
               <div className="bg-white rounded-2xl border border-beige-200 overflow-hidden">
                 <div className="flex items-center gap-3 px-6 py-3 border-b border-beige-100">
-                  <span className="text-xs font-semibold text-gold-500 tracking-widest">2026.09</span>
+                  <span className="text-xs font-semibold text-gold-500 tracking-widest">2026.12</span>
                 </div>
                 <ul className="px-6 py-4 space-y-3">
                   {[
-                    { date: "09.03", text: "통신판매업 신고번호 입력란 추가 — 판매 신청 탭에서 등록. 미등록 상태로 30개 판매 시 판매 기능 자동 정지, 판매 신청/대시보드에서 남은 수량 확인 가능", isNew: true },
-                    { date: "09.02", text: "관리자 탭 명칭 정리 — '주문 설정'을 '판매 신청'으로, '맞춤 주문'을 '판매 설정'으로 변경", isNew: true },
-                    { date: "09.02", text: "이용 안내 페이지 전면 개편 — 좌측 목차 네비게이션 도입, 판매 신청부터 활성화까지 절차를 단계별로 안내", isNew: true },
+                    { date: "12.15", text: "네이버 예약 변경 자동 반영 — 네이버에서 예약 날짜·시간이 바뀌면 예약에 자동 반영되고 알림 종에 '변경됨'으로 표시", isNew: true },
+                    { date: "12.10", text: "문의 관리 추가 — 손님 질문에 매장 설정과 저장된 Q&A로 AI가 바로 답하고, 답하지 못한 문의는 사장님께 알림톡으로 전달. 답변을 Q&A로 저장하면 다음 손님부터 AI가 안내", isNew: true },
+                    { date: "12.10", text: "지출 관리 추가 — 분류·상호·품목·갯수·총액·구매일을 한 줄씩 빠르게 기록, 월·일별 합계와 필터, 거래처별 구매 횟수·금액 관리", isNew: true },
+                    { date: "12.08", text: "휴대폰 알림 — 새 예약 접수·링크결제 완료를 휴대폰 알림으로 받기 (내 정보에서 기기별로 활성화)", isNew: true },
+                    { date: "12.08", text: "관리자 화면을 휴대폰 홈 화면에 앱처럼 추가 가능", isNew: true },
+                    { date: "12.06", text: "제작 완료 사진 최대 3장까지 등록" },
+                    { date: "12.05", text: "상품 예약 시간 설정에 '영업시간 외 주문' 추가 — 마감 후·오픈 전 주문은 다음 영업일 오픈 후 설정한 시간부터 예약 가능" },
+                    { date: "12.04", text: "현금영수증 발행 기록 — 예약 상세에서 발행 완료 표시, 대시보드에 발행할 현금영수증 안내" },
+                    { date: "12.02", text: "예약 확정 알림톡에 매장 안내 사항 추가 (최대 200자)" },
                   ].map(({ date, text, isNew }) => (
                     <li key={text} className="flex items-start gap-2 text-xs leading-relaxed">
                       <span className="text-gray-300 shrink-0 w-10 pt-0.5">{date}</span>
@@ -723,6 +777,27 @@ export default function NoticePage() {
                   ))}
                 </ul>
               </div>
+
+              <details className="bg-white rounded-2xl border border-beige-200 overflow-hidden group">
+                <summary className="flex items-center justify-between px-6 py-3 cursor-pointer list-none">
+                  <span className="text-xs font-semibold text-gold-500 tracking-widest">2026.09</span>
+                  <svg className="w-4 h-4 text-gray-300 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="m19 9-7 7-7-7" />
+                  </svg>
+                </summary>
+                <ul className="px-6 py-4 space-y-3 border-t border-beige-100">
+                  {[
+                    { date: "09.03", text: "통신판매업 신고번호 입력란 추가 — 판매 신청 탭에서 등록. 미등록 상태로 30개 판매 시 판매 기능 자동 정지, 판매 신청/대시보드에서 남은 수량 확인 가능" },
+                    { date: "09.02", text: "관리자 탭 명칭 정리 — '주문 설정'을 '판매 신청'으로, '맞춤 주문'을 '판매 설정'으로 변경" },
+                    { date: "09.02", text: "이용 안내 페이지 전면 개편 — 좌측 목차 네비게이션 도입, 판매 신청부터 활성화까지 절차를 단계별로 안내" },
+                  ].map(({ date, text }) => (
+                    <li key={text} className="flex items-start gap-2 text-xs leading-relaxed">
+                      <span className="text-gray-300 shrink-0 w-10 pt-0.5">{date}</span>
+                      <span className="text-gray-500">{text}</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
 
               <details className="bg-white rounded-2xl border border-beige-200 overflow-hidden group">
                 <summary className="flex items-center justify-between px-6 py-3 cursor-pointer list-none">

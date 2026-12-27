@@ -4,7 +4,7 @@ import PriceTag from "@/components/PriceTag";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import TossPaymentWidget from "@/components/TossPaymentWidget";
 import { LazyDatePicker } from "@/components/LazyOrderInputs";
-import { ChatPayBox, DeliverySection, OrderAgreements, OrdererSection, OwnerNoticeBox, RequestsSection, type PaymentProps } from "@/components/order/OrderSections";
+import { ChatPayBox, DeliverySection, OrderAgreements, OrdererSection, OwnerNoticeBox, ReceiveRangeNotice, RequestsSection, type PaymentProps } from "@/components/order/OrderSections";
 import PreparedColorPicker, { PhotoOrderColorNotice } from "@/components/PreparedColorPicker";
 import TimeSlotGrid from "@/components/TimeSlotGrid";
 import CheckoutOptions from "@/components/order/CheckoutOptions";
@@ -436,6 +436,7 @@ export default function ChatCheckout(props: Props) {
         return (
           <>
             <div className={`${card} p-3`}>
+              <ReceiveRangeNotice range={c.orderRange} mixed={c.rangeMixed} inCart={!!c.cart} />
               <div className="large-datepicker overflow-hidden">
                 <LazyDatePicker
                   locale="ko"
@@ -447,11 +448,8 @@ export default function ChatCheckout(props: Props) {
                     clearFe("date");
                   }}
                   minDate={new Date()}
-                  maxDate={(() => {
-                    const d = new Date();
-                    d.setDate(d.getDate() + 30);
-                    return d;
-                  })()}
+                  maxDate={c.maxPickDate}
+                  openToDate={selectedDate ?? (c.orderRange?.from ? new Date(`${c.orderRange.from}T00:00:00`) : undefined)}
                   filterDate={c.dateAllowed}
                 />
               </div>

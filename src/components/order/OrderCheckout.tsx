@@ -9,7 +9,7 @@ import StoreImage from "@/components/StoreImage";
 import Link from "next/link";
 import TossPaymentWidget from "@/components/TossPaymentWidget";
 import { LazyDatePicker } from "@/components/LazyOrderInputs";
-import { DeliverySection, MobilePayBox, OrderAgreements, OrdererSection, OwnerNoticeBox, PickupDateSection, PickupTimeSection, RequestsSection, SidePayBox, type PaymentProps } from "@/components/order/OrderSections";
+import { DeliverySection, MobilePayBox, OrderAgreements, OrdererSection, OwnerNoticeBox, PickupDateSection, PickupTimeSection, ReceiveRangeNotice, RequestsSection, SidePayBox, type PaymentProps } from "@/components/order/OrderSections";
 import PreparedColorPicker, { PhotoOrderColorNotice } from "@/components/PreparedColorPicker";
 import TimeSlotGrid from "@/components/TimeSlotGrid";
 import OrderCompleteHeader from "@/components/OrderCompleteHeader";
@@ -334,6 +334,7 @@ export default function OrderCheckout(props: OrderCheckoutProps) {
           />
 
           <PickupDateSection refEl={refDate}>
+            <ReceiveRangeNotice range={c.orderRange} mixed={c.rangeMixed} inCart={!!cart} />
             <div className="large-datepicker overflow-hidden">
               <LazyDatePicker
                 locale="ko"
@@ -345,11 +346,9 @@ export default function OrderCheckout(props: OrderCheckoutProps) {
                   clearFe("date");
                 }}
                 minDate={new Date()}
-                maxDate={(() => {
-                  const d = new Date();
-                  d.setDate(d.getDate() + 30);
-                  return d;
-                })()}
+                maxDate={c.maxPickDate}
+                // 받는 날이 다음 달 이후면 그 달부터 보여 준다
+                openToDate={selectedDate ?? (c.orderRange?.from ? new Date(`${c.orderRange.from}T00:00:00`) : undefined)}
                 filterDate={dateAllowed}
               />
             </div>

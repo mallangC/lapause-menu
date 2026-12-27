@@ -24,9 +24,11 @@ import StatsCoach from "../StatsCoach";
 import ProductsCoach from "../ProductsCoach";
 import PreviewReservationsTab from "./PreviewReservationsTab";
 import ReservationsCoach from "../ReservationsCoach";
+import PreviewInquiriesTab from "./PreviewInquiriesTab";
+import InquiriesCoach from "../InquiriesCoach";
 import DashboardCoach, { OWNER_SETTINGS_OPEN_EVENT } from "../DashboardCoach";
 
-type Tab = "dashboard" | "reservations" | "products" | "stats" | "settlement" | "expenses" | "company" | "ordersettings" | "business" | "reservation" | "menusettings" | "settings" | "plan" | "myinfo";
+type Tab = "dashboard" | "reservations" | "inquiries" | "products" | "stats" | "settlement" | "expenses" | "company" | "ordersettings" | "business" | "reservation" | "menusettings" | "settings" | "plan" | "myinfo";
 
 // 아직 만들지 않은 탭 자리
 function TabComingSoon({ label }: { label: string }) {
@@ -71,7 +73,7 @@ export default function PreviewDashboardClient() {
     if (url.href !== window.location.href) window.history.pushState(null, "", url);
   };
   // 주소의 탭 — 미리보기에서 열 수 있는 탭만 (정산·요금제·매장 정보·설정 화면은 막혀 있어 대시보드로)
-  const OPEN_TABS: Tab[] = ["dashboard", "reservations", "products", "stats"];
+  const OPEN_TABS: Tab[] = ["dashboard", "reservations", "inquiries", "products", "stats"];
   const tabFromUrl = (): Tab => {
     const v = new URLSearchParams(window.location.search).get("tab");
     return v && (OPEN_TABS as string[]).includes(v) ? (v as Tab) : "dashboard";
@@ -112,6 +114,7 @@ export default function PreviewDashboardClient() {
   const mainTabs: { key: Tab; label: string; statsOnly?: boolean }[] = [
     { key: "dashboard", label: "대시보드" },
     { key: "reservations", label: "예약 관리" },
+    { key: "inquiries", label: "문의 관리" },
     { key: "products", label: "상품 관리" },
     { key: "stats", label: "통계", statsOnly: true },
     { key: "settlement", label: "정산", statsOnly: true },
@@ -261,6 +264,13 @@ export default function PreviewDashboardClient() {
             </div>
           )}
 
+          {activeTab === "inquiries" && (
+            <>
+              <PreviewInquiriesTab />
+              <InquiriesCoach />
+            </>
+          )}
+
           <div className={activeTab === "products" ? "" : "hidden"}>
             <PreviewProductsTab products={products} setProducts={setProducts} onNotice={showNotice} />
             {activeTab === "products" && <ProductsCoach />}
@@ -310,7 +320,7 @@ export default function PreviewDashboardClient() {
             </>
           )}
 
-          {!["dashboard", "reservations", "products", "stats", "business", "ordersettings", "reservation", "menusettings", "myinfo", "settings"].includes(activeTab) && <TabComingSoon label={activeLabel} />}
+          {!["dashboard", "reservations", "inquiries", "products", "stats", "business", "ordersettings", "reservation", "menusettings", "myinfo", "settings"].includes(activeTab) && <TabComingSoon label={activeLabel} />}
         </main>
       </div>
 

@@ -2,6 +2,7 @@ import { reportOpsAlert } from "@/lib/opsAlert";
 import { normalizeOptions, resolveOptions } from "@/lib/productOptions";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { closedSeasonNames, isSeasonClosedProduct, readSeasonDeadlines } from "@/lib/seasonDeadline";
+import { rangeOverSeasonNames, readSeasonReceiveRanges, type SeasonReceiveRanges } from "@/lib/seasonReceive";
 
 // 손님 주문 금액 서버 검증 — 클라이언트가 보낸 가격을 믿지 않고 DB 상품가·매장 옵션가로 다시 계산한다.
 // 화면 계산식(장바구니: CheckoutClient, 맞춤 주문: ConsultClient)과 같은 규칙을 따른다.
@@ -173,17 +174,22 @@ export function isPastPickup(desiredDate: string | undefined, desiredTime: strin
   return new Date(`${desiredDate}T${time}:00+09:00`).getTime() < Date.now();
 }
 
-/** 지금 예약 마감된 시즌 이름 (매장 설정은 서버 키로 읽는다) */
-export async function loadClosedSeasons(db: SupabaseClient, companyId: string): Promise<string[]> {
-  const { data } = await db.from("company_settings").select("season_deadlines").eq("company_id", companyId).maybeSingle();
-  return closedSeasonNames(readSeasonDeadlines(data?.season_deadlines));
+/**
+ * 시즌 규칙 (매장 설정은 서버 키로 읽는다)
+ * closed: 지금 예약 마감된 시즌 — 주문 마감이 지났거나 받는 날 끝이 지난 시즌
+ * ranges: 시즌별 받는 날 (고른 받는 날 확인용 — lib/seasonReceive 의 receiveDateProblem)
+ */
+export async function loadSeasonRules(db: SupabaseClient, companyId: string): Promise<{ closed: string[]; ranges: SeasonReceiveRanges }> {
+  const { data } = await db.from("company_settings").select("season_deadlines, season_receive_ranges").eq("company_id", companyId).maybeSingle();
+  const ranges = readSeasonReceiveRanges(data?.season_receive_ranges);
+  return { closed: [...closedSeasonNames(readSeasonDeadlines(data?.season_deadlines)), ...rangeOverSeasonNames(ranges)], ranges };
 }
 
 /**
  * 품절·재고·시즌 예약 마감 확인 (결제 승인 전에) — 판매 중(active)이 아닌 상품, 붙은 시즌이 모두 마감된 상품,
  * 남은 재고보다 많이 주문하면 안내 문구를 돌려준다
  * lines: 상품 id 와 개수 (같은 상품이 여러 줄이면 합쳐서 본다)
- * closedSeasons: loadClosedSeasons 로 읽은 마감된 시즌
+ * closedSeasons: loadSeasonRules 로 읽은 마감된 시즌
  */
 export function stockProblem(lines: { productId: string; quantity: number }[], products: Map<string, DbProduct>, closedSeasons: string[] = []): string | null {
   const want = new Map<string, number>();

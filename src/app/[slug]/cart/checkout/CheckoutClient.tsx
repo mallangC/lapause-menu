@@ -10,6 +10,7 @@ import { useCart } from "@/hooks/useCart";
 import type { DateOverrides } from "@/lib/businessHours";
 import type { AfterHours, Unattended } from "@/lib/afterHours";
 import { useEffect } from "react";
+import type { ReceiveRange } from "@/lib/seasonReceive";
 
 // 장바구니 결제 · 상품 상세 바로 예약(2개 이상)
 // 1단계 선물 정보 → 2단계 주문 마지막 페이지 (모든 주문 경로가 같은 결제 화면 OrderCheckout을 쓴다)
@@ -61,6 +62,8 @@ interface CheckoutClientProps {
   failMessage: string | null;
   /** 시즌이 걸린 상품 id — 꽃 색을 고르지 않는다 */
   seasonalProductIds?: string[];
+  /** 시즌 받는 날 { 상품 id: 범위 } */
+  receiveRanges?: Record<string, ReceiveRange>;
   instantProductIds?: string[];
   unattended?: Unattended;
 }
@@ -145,6 +148,7 @@ export default function CheckoutClient(p: CheckoutClientProps) {
       transferAvailable={p.transferAvailable}
       isDemo={p.isDemo}
       seasonalProductIds={p.seasonalProductIds}
+      receiveRanges={p.receiveRanges}
       instantProductIds={p.instantProductIds}
       unattended={p.unattended}
     />

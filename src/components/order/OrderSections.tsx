@@ -8,6 +8,7 @@ import PaymentMethodSection from "@/components/PaymentMethodSection";
 import { LazyDaumPostcode } from "@/components/LazyOrderInputs";
 import { formatPhone, parsePhone } from "@/lib/format";
 import type { CashReceipt, PaymentMethod } from "@/lib/payment";
+import { rangePhrase, type ReceiveRange } from "@/lib/seasonReceive";
 
 // 주문 마지막 페이지 공통 칸 — 맞춤주문 마지막 단계(ConsultClient)와 장바구니 결제(CheckoutClient)가 함께 쓴다.
 // 화면 모양만 여기서 그리고, 값·검사·결제 흐름은 각 화면이 그대로 가진다.
@@ -229,6 +230,24 @@ export function PickupDateSection({ refEl, children }: { refEl?: Ref; children: 
       </div>
       {children}
     </div>
+  );
+}
+
+// ── 시즌 받는 날 안내 — 달력 위 (받는 날이 정해진 시즌 상품이 있을 때만) ──
+// mixed: 받는 날이 정해지지 않은 상품도 함께 있음 · range null: 겹치는 날이 없음
+export function ReceiveRangeNotice({ range, mixed, inCart }: { range: ReceiveRange | null | undefined; mixed: boolean; inCart: boolean }) {
+  if (range === undefined) return null;
+  if (range === null) {
+    return (
+      <p className="mx-4 mt-3 px-3 py-2.5 rounded-lg bg-red-50 text-xs text-red-500 leading-relaxed break-keep">
+        받는 날이 겹치지 않는 시즌 상품이 함께 있어요. {inCart ? "장바구니에서 하나씩 선택해 따로 주문해 주세요." : "따로 주문해 주세요."}
+      </p>
+    );
+  }
+  return (
+    <p className="mx-4 mt-3 px-3 py-2.5 rounded-lg bg-gold-50 text-xs text-gold-700 leading-relaxed break-keep">
+      {mixed ? `시즌 상품이 함께 있어 ${rangePhrase(range)} 받을 수 있어요` : `시즌 상품이라 ${rangePhrase(range)} 받을 수 있어요`}
+    </p>
   );
 }
 

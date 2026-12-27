@@ -11,6 +11,7 @@ import StoreHeader from "@/components/main/StoreHeader";
 import { sortByOrder } from "@/lib/productTypes";
 import StoreFooter from "@/components/main/StoreFooter";
 import { formatDeadline, isDeadlinePassed } from "@/lib/seasonDeadline";
+import { isRangeOver, seasonBannerText, type SeasonReceiveRanges } from "@/lib/seasonReceive";
 
 interface ProductsClientProps {
   slug: string;
@@ -22,6 +23,8 @@ interface ProductsClientProps {
   hiddenSeasons: string[];
   /** 시즌 예약 마감 시각 { 시즌 이름: 값 } — 시즌 메뉴 위 안내·메뉴 서랍 표시 */
   seasonDeadlines?: Record<string, string>;
+  /** 시즌 받는 날 { 시즌 이름: 범위 } — 시즌 메뉴 위 안내 */
+  seasonReceiveRanges?: SeasonReceiveRanges;
   customProductTypes: string[];
   customSeasons: string[];
   /** 사장님이 정한 상품 유형·시즌 순서 */
@@ -52,6 +55,7 @@ export default function ProductsClient({
   hiddenProductTypes,
   hiddenSeasons,
   seasonDeadlines = {},
+  seasonReceiveRanges = {},
   customProductTypes,
   customSeasons,
   productTypeOrder,
@@ -98,7 +102,9 @@ export default function ProductsClient({
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   // 지금 보는 시즌의 예약 마감 시각 (시즌 메뉴에서 시즌을 골랐을 때만)
   const seasonDeadline = activeTab === "season" && seasonParam ? seasonDeadlines[seasonParam] : undefined;
-  const seasonClosed = !!seasonDeadline && isDeadlinePassed(seasonDeadline);
+  // 지금 보는 시즌의 받는 날
+  const seasonRange = activeTab === "season" && seasonParam ? seasonReceiveRanges[seasonParam] : undefined;
+  const seasonClosed = (!!seasonDeadline && isDeadlinePassed(seasonDeadline)) || isRangeOver(seasonRange);
   const [openFilterDropdown, setOpenFilterDropdown] = useState<FilterKey | null>(null);
 
   // 사장님이 메뉴 설정에서 정한 순서대로
@@ -154,8 +160,8 @@ export default function ProductsClient({
           seasonDeadlines={seasonDeadlines}
         />
 
-        {/* 시즌 예약 마감 띠 — 헤더 바로 아래 화면 폭 전체 (마감 전엔 언제까지, 마감 뒤엔 마감 안내. 상품은 그대로 보이고 예약 마감 표시) */}
-        {seasonDeadline && (
+        {/* 시즌 띠 — 헤더 바로 아래 화면 폭 전체 (마감 전엔 언제까지 주문·언제 받는지, 마감 뒤엔 마감 안내. 상품은 그대로 보이고 예약 마감 표시) */}
+        {(seasonDeadline || seasonRange) && (
           <div
             className={`px-4 py-2 text-center text-xs md:text-sm font-medium text-white break-keep ${
               seasonClosed ? "bg-gray-500" : "bg-gold-500"
@@ -163,7 +169,7 @@ export default function ProductsClient({
           >
             {seasonClosed
               ? `${seasonParam} 시즌 예약이 마감되었어요`
-              : `${seasonParam} 예약은 ${formatDeadline(seasonDeadline)}까지예요`}
+              : seasonBannerText(seasonParam!, seasonDeadline ? formatDeadline(seasonDeadline) : null, seasonRange)}
           </div>
         )}
 

@@ -17,6 +17,7 @@ import ColorMinPriceHint from "@/components/ColorMinPriceHint";
 import { recommendProducts } from "@/lib/recommend";
 import { AFTER_HOURS_OFF, UNATTENDED_OFF, type AfterHours, type Unattended } from "@/lib/afterHours";
 import { PHOTO_PRODUCT_ID, isVirtualProductId, makeStyleProduct, readPhotoOrder, type ChatAnswers, type StyleOrder, styleOrderRequests } from "@/lib/styleOrder";
+import { receiveRangeMap } from "@/lib/seasonReceive";
 
 
 interface DayHours {
@@ -330,6 +331,7 @@ export default function ConsultClient({ slug, companyName, logoImage = null, pro
           transferAvailable={transferAvailable}
           isDemo={isDemo}
           seasonalProductIds={products.filter((p) => p.seasons?.length).map((p) => p.id)}
+          receiveRanges={receiveRangeMap(products)}
           instantProductIds={products.filter((p) => p.instant).map((p) => p.id)}
           unattended={unattended}
         />

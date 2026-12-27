@@ -8,6 +8,7 @@ import { formatPhone } from "@/lib/format";
 import { instantMenuName, readUnattended } from "@/lib/afterHours";
 import { SEASONS, PRODUCT_TYPES } from "@/lib/constants";
 import { readSeasonDeadlines } from "@/lib/seasonDeadline";
+import { readSeasonReceiveRanges } from "@/lib/seasonReceive";
 import type { Metadata } from "next";
 
 interface Props {
@@ -91,6 +92,7 @@ export default async function CompanyMenuPage({ params, searchParams }: Props) {
         hiddenSeasons={[...((s.hidden_seasons as string[]) ?? []), ...hiddenCustomSeasons]}
         customSeasons={customSeasons}
         seasonDeadlines={seasonDeadlines}
+        seasonReceiveRanges={readSeasonReceiveRanges(s.season_receive_ranges)}
         productTypeOrder={(s.product_type_order as string[] | null) ?? []}
         seasonOrder={(s.season_order as string[] | null) ?? []}
         consultEnabled={(s.consult_enabled as boolean) ?? false}

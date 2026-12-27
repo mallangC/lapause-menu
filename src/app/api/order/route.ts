@@ -9,12 +9,13 @@ import { MESSAGE_CARD_MAX } from "@/lib/constants";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { productTypeSummary } from "@/lib/solapi";
-import { cancelTossPayment, cartItemsTotal, isPastPickup, isValidDeliveryPart, loadClosedSeasons, loadCompanyProducts, loadOptionPrices, productUnitPrice, stockProblem, takeStock } from "@/lib/orderPricing";
+import { cancelTossPayment, cartItemsTotal, isPastPickup, isValidDeliveryPart, loadSeasonRules, loadCompanyProducts, loadOptionPrices, productUnitPrice, stockProblem, takeStock } from "@/lib/orderPricing";
 import { DEFAULT_COLOR_LEAD_DAYS, isNearColorDate, isValidPreparedColor, preparedColorToSave } from "@/lib/todayColors";
 import { parsePaymentChoice } from "@/lib/payment";
 import { isAfterHoursPickup, isUnattendedPickup, readUnattended, UNATTENDED_OFF, type Unattended } from "@/lib/afterHours";
 import type { BusinessHours, DateOverrides } from "@/lib/businessHours";
 import { normalizeTrafficSource } from "@/lib/trafficSource";
+import { receiveDateProblem } from "@/lib/seasonReceive";
 
 interface CartItemPayload {
   productId: string;
@@ -149,14 +150,17 @@ export async function POST(request: NextRequest) {
     }
 
     // 금액 검증 — 클라이언트가 보낸 가격 대신 DB 상품가·매장 옵션가로 다시 계산 (결제 승인 전에)
-    const [optionPrices, dbProducts, closedSeasons] = await Promise.all([
+    const [optionPrices, dbProducts, seasonRules] = await Promise.all([
       loadOptionPrices(adminClient, companyId),
       loadCompanyProducts(adminClient, companyId, items.map((i) => i.productId)),
-      loadClosedSeasons(adminClient, companyId),
+      loadSeasonRules(adminClient, companyId),
     ]);
     // 품절·재고 부족·시즌 예약 마감 — 결제 승인 전에 막는다
-    const stockError = stockProblem(items, dbProducts, closedSeasons);
+    const stockError = stockProblem(items, dbProducts, seasonRules.closed);
     if (stockError) return NextResponse.json({ error: stockError }, { status: 409 });
+    // 시즌 받는 날 — 고른 날이 시즌 상품마다 정해진 받는 날 안이어야 한다
+    const receiveError = receiveDateProblem(items, dbProducts, seasonRules.ranges, body.desiredDate);
+    if (receiveError) return NextResponse.json({ error: receiveError }, { status: 400 });
     const itemsTotal = cartItemsTotal(items, dbProducts, optionPrices);
     const unattendedPickup = body.deliveryType !== "배송" && isUnattendedPickup(
       items.length > 0 && items.every((i) => dbProducts.get(i.productId)?.instant === true),

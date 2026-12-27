@@ -8,7 +8,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { MESSAGE_CARD_MAX } from "@/lib/constants";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { cancelTossPayment, consultMinimumTotal, isPastPickup, loadClosedSeasons, loadCompanyProducts, loadOptionPrices, productUnitPrice, stockProblem, takeStock } from "@/lib/orderPricing";
+import { cancelTossPayment, consultMinimumTotal, isPastPickup, loadSeasonRules, loadCompanyProducts, loadOptionPrices, productUnitPrice, stockProblem, takeStock } from "@/lib/orderPricing";
 import { normalizeTrafficSource } from "@/lib/trafficSource";
 import { PHOTO_PRODUCT_ID, REF_DATA_PATTERN, isValidStyleBudget, isVirtualProductId, styleProductName } from "@/lib/styleOrder";
 import type { DbProduct } from "@/lib/orderPricing";
@@ -17,6 +17,7 @@ import { parsePaymentChoice } from "@/lib/payment";
 import { isAfterHoursPickup, isUnattendedPickup, readUnattended, UNATTENDED_OFF, type Unattended } from "@/lib/afterHours";
 import type { BusinessHours, DateOverrides } from "@/lib/businessHours";
 import { isValidTypeName } from "@/lib/productTypes";
+import { receiveDateProblem } from "@/lib/seasonReceive";
 
 interface ReservationBody {
   slug: string;
@@ -205,8 +206,13 @@ export async function POST(request: NextRequest) {
     let productOptionsLabel: string | null = null;
     if (!isStyleOrder) {
       // 품절·재고 부족·시즌 예약 마감 — 결제 승인 전에 막는다
-      const stockError = stockProblem([{ productId: dbProduct.id, quantity: 1 }], new Map([[dbProduct.id, dbProduct]]), await loadClosedSeasons(adminClient, companyId));
+      const seasonRules = await loadSeasonRules(adminClient, companyId);
+      const productMap = new Map([[dbProduct.id, dbProduct]]);
+      const stockError = stockProblem([{ productId: dbProduct.id, quantity: 1 }], productMap, seasonRules.closed);
       if (stockError) return NextResponse.json({ error: stockError }, { status: 409 });
+      // 시즌 받는 날 — 고른 날이 이 상품의 받는 날 안이어야 한다
+      const receiveError = receiveDateProblem([{ productId: dbProduct.id }], productMap, seasonRules.ranges, body.form?.desiredDate);
+      if (receiveError) return NextResponse.json({ error: receiveError }, { status: 400 });
       const unit = productUnitPrice(dbProduct, body.productOptions);
       if (!unit) {
         return NextResponse.json({ error: "상품 옵션이 바뀌었어요. 상품을 다시 골라 주세요." }, { status: 400 });

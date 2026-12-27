@@ -16,6 +16,8 @@ import StoreHeader from "@/components/main/StoreHeader";
 import { sortByOrder } from "@/lib/productTypes";
 import { useCart, startDirectOrder } from "@/hooks/useCart";
 import { formatDeadline, isDeadlinePassed, unavailableLabel } from "@/lib/seasonDeadline";
+import { formatRange, isRangeOver, seasonBannerText } from "@/lib/seasonReceive";
+import { useCartRangeGuard } from "@/components/main/CartRangeGuard";
 
 interface ProductDetailClientProps {
   slug: string;
@@ -92,7 +94,9 @@ export default function ProductDetailClient({
   const [added, setAdded] = useState(false);
   // 품절·시즌 예약 마감 — 메뉴에는 보이지만 담기·예약은 막는다 (재고가 0개가 되면 자동으로 품절)
   const unavailable = unavailableLabel(product);
-  const { addItem } = useCart(slug);
+  const { addItem, items: cartItems } = useCart(slug);
+  // 시즌 받는 날 — 함께 받을 날이 없으면 담지 않고, 받는 날이 정해지면 짧게 안내
+  const rangeGuard = useCartRangeGuard(slug, cartItems);
   // 상품 옵션 — 고른 항목 (처음엔 사장님이 정한 기본 선택), 금액은 상품 값에 더한다
   const optionGroups = normalizeOptions(product.options);
   const [selectedOptions, setSelectedOptions] = useState<string[]>(() => defaultSelection(optionGroups));
@@ -119,11 +123,13 @@ export default function ProductDetailClient({
     preservative_unavailable: product.preservative_unavailable ?? false,
     options: optioned.productOptions,
     optionsLabel: optioned.optionsLabel,
+    receive_range: product.receive_range,
   });
   const consultHref = `/${slug}/consult?productId=${product.id}&quantity=${quantity}${optionGroups.length ? `&options=${optioned.productOptions.join(",")}` : ""}`;
 
   const handleAddToCart = () => {
     if (!checkOptions()) return;
+    if (!rangeGuard.check(product.receive_range)) return;
     addItem(cartProduct(), quantity);
     setAdded(true);
     setTimeout(() => setAdded(false), 1500);
@@ -178,16 +184,19 @@ export default function ProductDetailClient({
         seasonDeadlines={seasonDeadlines}
       />
 
-      {/* 시즌 예약 마감 띠 — 시즌 메뉴와 같은 모양. 헤더 아래에 두고 스크롤하면 함께 올라간다
+      {rangeGuard.element}
+
+      {/* 시즌 띠 (주문 마감·받는 날) — 시즌 메뉴와 같은 모양. 헤더 아래에 두고 스크롤하면 함께 올라간다
           (고정하면 PC 사진 고정 위치(헤더 아래)가 띠 높이만큼 어긋난다) */}
-      {product.season_deadline && (() => {
+      {(product.season_deadline || product.receive_range) && (() => {
         const deadline = product.season_deadline;
+        const range = product.receive_range;
         // 여러 시즌이면 마감이 가장 늦은 시즌 (상품 마감 시각과 같은 시즌)
-        const season = product.seasons.find((s) => seasonDeadlines[s] === deadline) ?? product.seasons[0];
-        const closed = isDeadlinePassed(deadline);
+        const season = (deadline && product.seasons.find((s) => seasonDeadlines[s] === deadline)) || product.seasons[0];
+        const closed = (!!deadline && isDeadlinePassed(deadline)) || isRangeOver(range);
         return (
           <div className={`px-4 py-2 text-center text-xs md:text-sm font-medium text-white break-keep ${closed ? "bg-gray-500" : "bg-gold-500"}`}>
-            {closed ? `${season} 시즌 예약이 마감되었어요` : `${season} 예약은 ${formatDeadline(deadline)}까지예요`}
+            {closed ? `${season} 시즌 예약이 마감되었어요` : seasonBannerText(season, deadline ? formatDeadline(deadline) : null, range)}
           </div>
         );
       })()}
@@ -275,6 +284,12 @@ export default function ProductDetailClient({
                       </div>
                     </div>
                   )}
+                  {product.receive_range && (
+                    <div className="flex items-center gap-4">
+                      <span className="text-sm text-gray-400 w-16 shrink-0">받는 날</span>
+                      <span className="text-sm text-gray-700">{formatRange(product.receive_range)}</span>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -333,7 +348,13 @@ export default function ProductDetailClient({
                 <div className="py-4 rounded-2xl bg-gray-100 text-center text-sm font-medium text-gray-500">
                   {unavailable === "품절"
                     ? "품절된 상품이에요"
-                    : `예약이 마감된 상품이에요${product.season_deadline ? ` (${formatDeadline(product.season_deadline)}까지)` : ""}`}
+                    : `예약이 마감된 상품이에요${
+                        product.season_deadline && isDeadlinePassed(product.season_deadline)
+                          ? ` (${formatDeadline(product.season_deadline)}까지)`
+                          : product.receive_range && isRangeOver(product.receive_range)
+                          ? ` (${formatRange(product.receive_range)} 받기)`
+                          : ""
+                      }`}
                 </div>
               ) : (
               <div className="flex gap-3">
