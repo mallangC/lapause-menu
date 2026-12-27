@@ -91,7 +91,9 @@ export async function updateSession(request: NextRequest) {
     // 미인증 사용자가 보호된 페이지 접근 → 로그인으로
     return redirectTo(`/${slug}/admin`);
   }
-  if (isLoginPage && user) {
+  // 정지 안내(?suspended=1)로 온 경우는 보내지 않는다 — 대시보드가 정지 계정을 이 화면으로 보냈는데
+  // 아직 남은 로그인 쿠키 때문에 다시 대시보드로 보내면 둘 사이를 끝없이 오간다 (쿠키는 이 화면이 지운다)
+  if (isLoginPage && user && !request.nextUrl.searchParams.has("suspended")) {
     // 이미 로그인된 사용자가 로그인 페이지 접근 → 대시보드로
     return redirectTo(`/${slug}/admin/dashboard`);
   }

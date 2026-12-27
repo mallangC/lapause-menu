@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -28,6 +28,12 @@ export default function LoginForm({ slug }: Props) {
   const [kakaoLoading, setKakaoLoading] = useState(false);
   const router = useRouter();
   const supabase = createClient();
+
+  // 정지 안내로 들어왔으면 브라우저에 남은 로그인 쿠키를 지운다 — 서버 화면(대시보드)은 쿠키를 지울 수 없어서,
+  // 남겨 두면 다음에 대시보드로 갈 때 또 정지 확인 → 이 화면으로 돌아오기를 되풀이한다
+  useEffect(() => {
+    if (suspendReason) supabase.auth.signOut({ scope: "local" });
+  }, [suspendReason, supabase]);
 
   const handleGoogleLogin = async () => {
     setGoogleLoading(true);
@@ -65,8 +71,28 @@ export default function LoginForm({ slug }: Props) {
       password,
     });
 
+    // 메일 인증 전 계정 — 비밀번호 오류와 구분해 안내 (RootLoginForm 과 같은 문구)
+    if (authError?.code === "email_not_confirmed") {
+      setError("이메일 인증이 완료되지 않았습니다. 메일함에서 인증 링크를 확인해주세요.");
+      setLoading(false);
+      return;
+    }
+
     if (authError || !authData.user) {
       setError("이메일 또는 비밀번호가 올바르지 않습니다.");
+      setLoading(false);
+      return;
+    }
+
+    // 정지된 계정은 대시보드로 보내지 않고 여기서 안내 (RootLoginForm 과 같은 확인)
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("is_suspended, suspend_reason")
+      .eq("user_id", authData.user.id)
+      .single();
+    if (profile?.is_suspended) {
+      await supabase.auth.signOut();
+      setError(`${profile.suspend_reason ?? "정책 위반"}으로 계정이 정지되었습니다. 문의: contact@flo-aide.com`);
       setLoading(false);
       return;
     }

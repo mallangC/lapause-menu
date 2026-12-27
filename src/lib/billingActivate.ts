@@ -135,12 +135,12 @@ export async function activateBillingKey(
     .gte("created_at", new Date(bucket * 5 * 60 * 1000).toISOString());
   const orderId = `r${companyId.replace(/-/g, "").slice(0, 20)}${bucket}f${recentFails ?? 0}`;
 
+  // 카드만 먼저 저장한다 — 구독(plan)은 결제가 끝난 뒤에 켠다 (카드가 거절됐는데 메뉴판·대시보드가 열리지 않게)
   const { error: upsertError } = await supabase
     .from("company_subscriptions")
     .upsert(
       {
         company_id: companyId,
-        plan: subscriptionPlan,
         billing_key: billingKey,
         pg_provider: "toss",
         subscription_plan: subscriptionPlan,
@@ -222,6 +222,7 @@ export async function activateBillingKey(
     supabase
       .from("company_subscriptions")
       .update({
+        plan: subscriptionPlan,
         plan_expires_at: expiresAt.toISOString(),
         payment_retry_count: 0,
         next_retry_at: null,
@@ -241,12 +242,12 @@ export async function activateBillingKey(
     }),
   ]);
   if (updateError) {
-    console.error("[billingActivate] plan_expires_at 갱신 실패:", updateError);
-    // 돈은 받았는데 이용 기간이 늘지 않았다 — 운영자가 기간을 직접 맞춰 줘야 한다
+    console.error("[billingActivate] plan·plan_expires_at 갱신 실패:", updateError);
+    // 돈은 받았는데 구독이 켜지지 않았다 — 운영자가 플랜·기간을 직접 맞춰 줘야 한다
     await reportOpsAlert(supabase, {
       kind: "billing_extend_failed",
       companyId,
-      title: "구독 결제됐지만 이용 기간 연장 실패 — 기간 직접 연장 필요",
+      title: "구독 결제됐지만 구독 켜기·이용 기간 연장 실패 — 플랜·기간 직접 반영 필요",
       detail: `${amount.toLocaleString()}원 · ${planLabel} · 결제키 ${paymentKey ?? "(할인 100%)"} · ${updateError.message}`,
     });
   }

@@ -56,3 +56,17 @@ surveys/
 .idea/
 memory/
 README.md
+
+# playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/e2e/.auth/
+
+# 테스트 DB — 운영 DB 구조 덤프는 깃에 올리지 않는다 (supabase/ 와 같은 기준)
+/e2e/db/supabase/migrations/
+/e2e/db/supabase/.temp/
+/.next-e2e/
+/.env.e2e
+/e2e/.toss-calls.jsonl

@@ -26,6 +26,13 @@ export default function RootLoginForm() {
       password,
     });
 
+    // 메일 인증 전 계정은 Supabase가 로그인 단계에서 email_not_confirmed 로 막는다 — 비밀번호 오류와 구분해 안내
+    if (authError?.code === "email_not_confirmed") {
+      setError("이메일 인증이 완료되지 않았습니다. 메일함에서 인증 링크를 확인해주세요.");
+      setLoading(false);
+      return;
+    }
+
     if (authError || !authData.user) {
       setError("이메일 또는 비밀번호가 올바르지 않습니다.");
       setLoading(false);
