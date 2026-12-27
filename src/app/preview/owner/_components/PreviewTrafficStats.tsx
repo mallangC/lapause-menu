@@ -6,6 +6,7 @@ import {
   CUSTOMER_ORDER_PATHS,
   ORDER_PATH_DESC,
   ORDER_PATH_LABEL,
+  isSearchSource,
   trafficSourceLabel,
   type OrderPath,
 } from "@/lib/trafficSource";
@@ -29,11 +30,14 @@ const SOURCE_COLORS: Record<string, string> = {
   kakao: "#FEE500",
   youtube: "#FF0000",
   qr: "#4B5563",
+  naver_search: "#7FD8A4", // 네이버(진한 초록)보다 옅게 — 같은 네이버지만 검색으로 찾아온 방문
+  google_search: "#F8961E",
+  daum_search: "#264653",
   direct: "#9B5DE5",
 };
 
 // 한 줄 누적 막대 — 전체 매출을 100%로 두고 항목별 비중만큼 색 칸으로 나눈다. 아래는 같은 색 점이 붙은 목록
-function StackedShare({ rows }: { rows: { key: string; label: string; revenue: number; detail: string; color?: string }[] }) {
+function StackedShare({ rows }: { rows: { key: string; label: string; revenue: number; detail: string; color?: string; badge?: string }[] }) {
   const total = rows.reduce((s, r) => s + r.revenue, 0);
   const pctOf = (v: number) => (total > 0 ? Math.round((v / total) * 100) : 0);
   return (
@@ -51,7 +55,10 @@ function StackedShare({ rows }: { rows: { key: string; label: string; revenue: n
             <div className="flex items-start gap-2 min-w-0">
               <span className="w-2.5 h-2.5 rounded-full shrink-0 mt-1" style={{ backgroundColor: r.color ?? SHARE_COLORS[i % SHARE_COLORS.length] }} />
               <div className="min-w-0">
-                <p className="text-sm text-gray-800">{r.label}</p>
+                <p className="text-sm text-gray-800">
+                  {r.label}
+                  {r.badge && <span className="ml-1.5 align-middle text-[10px] px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-500">{r.badge}</span>}
+                </p>
                 <p className="text-[11px] text-gray-400 mt-0.5">{r.detail}</p>
               </div>
             </div>
@@ -156,6 +163,7 @@ export default function PreviewTrafficStats() {
                     color: r.source ? SOURCE_COLORS[r.source] : undefined,
                     // 미리보기 — 네이버 블로그는 '블로그'로 짧게
                     label: trafficSourceLabel(r.source),
+                    badge: isSearchSource(r.source) ? "직접 검색" : undefined,
                     revenue: r.revenue,
                     detail: `방문 ${r.visits.toLocaleString()} · 주문 ${r.orders.toLocaleString()} · 전환 ${r.visits > 0 ? `${((r.orders / r.visits) * 100).toFixed(1)}%` : "—"}`,
                   }))}
@@ -175,7 +183,7 @@ export default function PreviewTrafficStats() {
             )}
 
             <p className="text-[11px] text-gray-400 leading-relaxed mt-4">
-              방문은 같은 브라우저 기준 하루 1회로 셉니다. 채널은 대시보드의 &lsquo;채널별 링크 복사&rsquo;로 만든 주소로 방문한 경우에 구분되며, 주소에 채널 표시가 없으면 &lsquo;직접 유입&rsquo;으로 집계됩니다.
+              방문은 같은 브라우저 기준 하루 1회로 셉니다. 채널은 대시보드의 &lsquo;채널별 링크 복사&rsquo;로 만든 주소로 방문하면 그 채널로 구분됩니다. 네이버·구글·다음 검색으로 찾아온 방문은 &lsquo;직접 검색&rsquo;으로 따로 표시되며 검색어는 알 수 없습니다. 카카오톡 안에서 연 링크처럼 출처가 남지 않으면 &lsquo;직접 유입&rsquo;으로 집계됩니다.
               매출은 결제 완료된 주문의 실제 결제 금액이며, 취소된 주문은 제외됩니다.
             </p>
           </>

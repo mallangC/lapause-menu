@@ -21,3 +21,16 @@ export const CASES = {
   /** 로그인한 뒤 테스트 중에 정지시키는 계정 */
   tobesuspended: { email: "tobesuspended@e2e.test", slug: "e2e-tobesuspended" },
 };
+
+/** 관리자 탭 만들기·고치기·지우기 전용 매장 — seed.sql 8번 */
+export const CRUD = {
+  email: "crud@e2e.test",
+  state: "e2e/.auth/crud.json",
+  slug: "e2e-crud",
+  companyId: "66666666-0000-0000-0000-000000000011",
+  editProduct: "CRUD 고칠 상품",
+  deleteProduct: "CRUD 지울 상품",
+};
+
+/** 비밀번호 변경 테스트 전용 계정 (바꾼 뒤 로그인이 끊겨도 다른 테스트에 영향이 없게) */
+export const PWCHANGE = { email: "pwchange@e2e.test", slug: "e2e-pwchange" };

@@ -46,8 +46,40 @@ export const TRAFFIC_SOURCE_LABEL: Record<string, string> = {
   kakao: "카카오톡",
   youtube: "유튜브",
   qr: "QR 코드",
+  naver_search: "네이버 검색",
+  google_search: "구글 검색",
+  daum_search: "다음 검색",
   direct: "직접 유입",
 };
+
+/** 검색으로 찾아온 출처 — 사장님이 올린 링크가 아니라 손님이 직접 검색해서 들어온 방문 */
+export const SEARCH_SOURCES = ["naver_search", "google_search", "daum_search"] as const;
+export const isSearchSource = (source: string | null | undefined) => !!source && (SEARCH_SOURCES as readonly string[]).includes(source);
+
+/**
+ * 주소에 채널 표시(?utm_source=)가 없을 때 — 어느 사이트에서 넘어왔는지(referrer)로 출처를 정한다
+ * · 검색 사이트 → 네이버·구글·다음 검색 (검색어는 검색 사이트가 넘겨주지 않아 알 수 없다)
+ * · 네이버 지도·플레이스·블로그, 인스타그램, 유튜브 → 사장님이 올린 링크로 보고 기존 채널로
+ * · 그 밖의 사이트·같은 사이트 안 이동·카카오톡 안에서 연 링크(출처가 넘어오지 않음) → null (직접 유입)
+ */
+export function sourceFromReferrer(referrer: string, ownHost?: string): string | null {
+  let host: string;
+  try {
+    host = new URL(referrer).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+  if (!host || host === ownHost) return null;
+  const is = (domain: string) => host === domain || host.endsWith(`.${domain}`);
+  if (host === "search.naver.com" || host === "m.search.naver.com") return "naver_search";
+  if (is("map.naver.com") || is("place.naver.com") || host === "naver.me") return "naver";
+  if (is("blog.naver.com")) return "blog";
+  if (/(^|\.)google\.[a-z.]+$/.test(host)) return "google_search";
+  if (host === "search.daum.net" || host === "m.search.daum.net") return "daum_search";
+  if (is("instagram.com")) return "instagram";
+  if (is("youtube.com") || host === "youtu.be") return "youtube";
+  return null;
+}
 
 export function trafficSourceLabel(source: string | null | undefined) {
   // 출처가 비어 있으면 직접 유입 (손님 주문은 늘 출처를 저장한다 — 비어 있는 건 사장님 추가·링크결제·예전 주문)

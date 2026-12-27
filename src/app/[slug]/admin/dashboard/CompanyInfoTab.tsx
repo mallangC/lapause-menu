@@ -103,6 +103,11 @@ export default function CompanyInfoTab({ companyId, initialName, initialLogo, sl
 
   const handleSave = async () => {
     setError(null);
+    // 저장 버튼은 폼 제출이 아니라 입력칸의 required 가 막지 못한다 — 빈 이름이면 손님 메뉴판에 매장 이름이 사라진다
+    if (!name.trim()) {
+      setError("매장 이름을 입력해 주세요.");
+      return false;
+    }
 
     // 새로 고른 로고 — 이제 올리고 진짜 주소로 바꾼다
     let finalLogo = logoUrl;
@@ -118,7 +123,7 @@ export default function CompanyInfoTab({ companyId, initialName, initialLogo, sl
     }
 
     const [{ error: updateError }, { error: settingsError }] = await Promise.all([
-      supabase.from("companies").update({ name }).eq("id", companyId),
+      supabase.from("companies").update({ name: name.trim() }).eq("id", companyId),
       supabase.from("company_settings").update({
         logo_image: finalLogo,
         location_url: locationUrl || null,

@@ -95,6 +95,8 @@ const SOURCES_30: SourceRow[] = [
   { source: "instagram", visits: 2140, orders: 58, revenue: 4520000 },
   { source: "naver", visits: 1260, orders: 31, revenue: 2410000 },
   { source: "kakao", visits: 840, orders: 24, revenue: 1880000 },
+  { source: "naver_search", visits: 520, orders: 14, revenue: 1090000 },
+  { source: "google_search", visits: 140, orders: 3, revenue: 210000 },
   { source: "qr", visits: 420, orders: 12, revenue: 860000 },
   { source: "blog", visits: 310, orders: 7, revenue: 540000 },
   { source: "direct", visits: 380, orders: 6, revenue: 470000 },
