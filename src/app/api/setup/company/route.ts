@@ -39,12 +39,28 @@ export async function POST(request: NextRequest) {
 
   const db = createAdminClient();
   // 주소는 처음 정할 때만 — 이미 정한 매장은 대시보드 매장 정보에서 한 번 바꾼다 (/api/company/slug · 옛 주소 기록)
-  const { error: updateError } = await db.from("companies").update(wasPending ? { name, slug } : { name }).eq("id", company.id);
+  const { data: updated, error: updateError } = await db
+    .from("companies")
+    .update(wasPending ? { name, slug } : { name })
+    .eq("id", company.id)
+    .select("slug");
   if (updateError) {
+    if (updateError.code !== "23505") console.error("[setup/company] 매장 저장 실패:", company.id, updateError);
     return NextResponse.json(
       { error: updateError.code === "23505" ? "이미 사용 중인 URL입니다. 다른 슬러그를 입력해 주세요." : updateError.message },
       { status: updateError.code === "23505" ? 409 : 500 }
     );
+  }
+  // 오류 없이 한 줄도 저장되지 않는 경우 — 서버 키가 잘못돼 권한 규칙에 막히거나 트리거가 되돌린 경우 (12/27 가입 오류).
+  // 성공으로 답하면 손님 화면이 없는 주소로 넘어가 첫 화면으로 튕기므로, 여기서 멈추고 기록을 남긴다.
+  const saved = updated?.[0];
+  if (!saved || (wasPending && saved.slug !== slug)) {
+    console.error("[setup/company] 매장 정보가 저장되지 않음 (오류 없이 0건 또는 주소가 그대로):", {
+      companyId: company.id,
+      rows: updated?.length ?? 0,
+      savedSlug: saved?.slug ?? null,
+    });
+    return NextResponse.json({ error: "매장 정보를 저장하지 못했어요. 잠시 후 다시 시도해 주세요. 계속되면 카카오톡으로 알려 주세요." }, { status: 500 });
   }
 
   const defaultBusinessHours = Object.fromEntries(
@@ -60,7 +76,12 @@ export async function POST(request: NextRequest) {
   if (settingsError) console.error("[setup/company] 매장 설정 저장 실패:", settingsError);
 
   const trial = await startFreeTrial(company.id);
-  if (trial.error) return NextResponse.json({ error: "무료 체험을 시작하지 못했어요. 다시 시도해 주세요." }, { status: 500 });
+  if (trial.error) {
+    console.error("[setup/company] 무료 체험 시작 실패:", company.id, trial.error);
+    return NextResponse.json({ error: "무료 체험을 시작하지 못했어요. 다시 시도해 주세요." }, { status: 500 });
+  }
+  // 처음 만든 매장인데 체험이 시작되지 않았으면 대시보드가 잠긴 채 열린다 — 막지는 않고 기록만 (운영자가 확인)
+  if (wasPending && !trial.started) console.error("[setup/company] 새 매장인데 무료 체험이 시작되지 않음:", company.id);
 
   return NextResponse.json({ ok: true, wasPending, trialStarted: trial.started });
 }

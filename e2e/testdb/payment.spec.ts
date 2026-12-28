@@ -3,6 +3,7 @@
 import { expect, test } from "../fixtures";
 import { dbValue } from "../helpers";
 import { OWNER, STORE } from "../testData";
+import { fillOrderForm, payButton } from "../orderForm";
 import { fakeTossWindow, payKey, tomorrowKST, tossCalls } from "../toss";
 
 const PRICE = 50000;
@@ -62,31 +63,8 @@ test.describe("장바구니 결제 화면", () => {
     } else {
       await page.getByRole("button", { name: "건너뛰기" }).click();
     }
-    await page.getByPlaceholder("홍길동").first().fill("화면손님");
-    await page.getByPlaceholder("010-1234-5678").first().fill(phone);
-    await page.getByRole("button", { name: "픽업", exact: true }).click();
-
-    // 달력에서 내일 — 다음 달로 넘어가면 달을 넘긴다
-    const tomorrow = tomorrowKST();
-    const day = Number(tomorrow.slice(8, 10));
-    if (day === 1) await page.locator(".react-datepicker__navigation--next").click();
-    await page
-      .locator(`.react-datepicker__day--${String(day).padStart(3, "0")}:not(.react-datepicker__day--outside-month)`)
-      .click();
-    // 사장님이 오늘 꽃 색을 등록해 둔 날이면(대시보드 테스트가 등록한다) 가까운 날짜는 색을 골라야 한다
-    const leaveIt = page.getByRole("button", { name: "사장님께 맡길게요" }).filter({ visible: true });
-    if (await leaveIt.count()) await leaveIt.first().click();
-
-    // 날짜를 고르면 시간이 비워지므로, 고른 시간이 실제로 선택됐는지 확인한다
-    const slot = page.getByRole("button", { name: "12:00", exact: true });
-    await slot.click();
-    await expect(slot).toHaveClass(/bg-gold-500/);
-
-    // 동의 두 개 (화면 크기에 따라 보이는 결제 상자 하나)
-    const box = page.locator("label").filter({ visible: true });
-    await box.filter({ hasText: "개인정보" }).first().click();
-    await box.filter({ hasText: "환불" }).first().click();
-    const pay = page.getByRole("button", { name: `${PRICE.toLocaleString()}원 결제하기` }).filter({ visible: true });
+    await fillOrderForm(page, { name: "화면손님", phone });
+    const pay = payButton(page, PRICE);
     await expect(pay).toBeEnabled();
     await pay.click();
   }

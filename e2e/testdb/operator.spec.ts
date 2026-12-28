@@ -1,5 +1,6 @@
 // 운영자 대시보드 (/admin/dashboard)
 import { test, expect, expectNoPageErrors } from "../fixtures";
+import { dbValue } from "../helpers";
 import { OPERATOR, OWNER, STORE } from "../testData";
 
 test.describe("운영자", () => {
@@ -18,6 +19,24 @@ test.describe("운영자", () => {
     await page.getByRole("button", { name: "매장 관리" }).click();
     await expect(page.getByText(STORE.name).filter({ visible: true }).first()).toBeVisible();
     expectNoPageErrors(pageErrors);
+  });
+
+  test("매장 관리 탭을 연 채 새 매장이 생기면 새로고침 버튼으로 바로 보인다", async ({ page }) => {
+    await page.goto("/admin/dashboard");
+    await page.getByRole("button", { name: "매장 관리" }).click();
+    await expect(page.getByText(STORE.name).filter({ visible: true }).first()).toBeVisible();
+
+    // 매장이 없는 테스트 계정(메일 미인증)에 매장을 만든다 — 끝나면 지운다
+    const name = `새로가입꽃집${Date.now() % 100000}`;
+    const owner = "55555555-0000-0000-0000-000000000006";
+    dbValue(`insert into companies (name, slug, owner_id) values ('${name}', 'e2e-refresh-${Date.now()}', '${owner}')`);
+    try {
+      await expect(page.getByText(name)).toHaveCount(0);
+      await page.getByRole("button", { name: "새로고침" }).filter({ visible: true }).first().click();
+      await expect(page.getByText(name).filter({ visible: true }).first()).toBeVisible({ timeout: 15_000 });
+    } finally {
+      dbValue(`delete from companies where owner_id = '${owner}'`);
+    }
   });
 });
 

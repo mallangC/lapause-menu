@@ -80,6 +80,14 @@ export default function StoreManagementTab({ stores }: Props) {
   const [suspendError, setSuspendError] = useState<string | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [localStores, setLocalStores] = useState<StoreRow[]>(stores);
+  // 서버에서 새로 받은 목록(갱신 버튼·router.refresh)으로 바꾼다 — 처음 값만 쓰면 새로 가입한 매장이 갱신해도 안 보였다.
+  // 부모가 다시 그릴 때마다 새 배열이 오므로 내용이 바뀐 때만 (정지·메모 등 방금 바꾼 화면 값이 되돌아가지 않게)
+  const storesKey = JSON.stringify(stores);
+  const [syncedKey, setSyncedKey] = useState(storesKey);
+  if (storesKey !== syncedKey) {
+    setSyncedKey(storesKey);
+    setLocalStores(stores);
+  }
   const [freePlanTarget, setFreePlanTarget] = useState<StoreRow | null>(null);
   const [settingFreePlan, setSettingFreePlan] = useState(false);
   const [freePlanError, setFreePlanError] = useState<string | null>(null);

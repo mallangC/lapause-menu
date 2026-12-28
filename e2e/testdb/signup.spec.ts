@@ -1,6 +1,6 @@
 // 처음 가입하는 사장님 — 가입 → 메일 인증 → 매장 정보 입력 → 시작 가이드 → 다시 로그인
 import { test, expect } from "../fixtures";
-import { submitLogin, confirmLinkFor } from "../helpers";
+import { submitLogin, confirmLinkFor, dbValue } from "../helpers";
 import { PASSWORD, STORE } from "../testData";
 
 test.describe("회원가입 입력 오류", () => {
@@ -93,4 +93,46 @@ test("새 사장님 가입부터 매장 만들기까지", async ({ page }) => {
     expect(res!.status()).toBe(200);
     await expect(page.getByRole("heading", { name: "현재 메뉴 운영이 중단되었습니다" })).toHaveCount(0);
   });
+});
+
+// 12/27 가입 오류 — 서버 키 문제로 매장 저장이 오류 없이 0건이 되면, 예전엔 성공으로 답해 첫 화면으로 튕겼다
+test("매장 정보가 저장되지 않으면 첫 화면으로 넘어가지 않고 오류를 보여 준다", async ({ page }) => {
+  test.setTimeout(90_000);
+  const stamp = Date.now().toString(36);
+  const email = `nosave-${stamp}@e2e.test`;
+  const slug = `e2e-nosave-${stamp}`;
+
+  await page.goto("/signup");
+  await page.getByPlaceholder("admin@example.com").fill(email);
+  await page.getByPlaceholder("6자 이상").fill(PASSWORD);
+  await page.getByPlaceholder("••••••••").fill(PASSWORD);
+  await page.locator('button[type="submit"]').click();
+  await expect(page).toHaveURL(/\/signup\/verify/);
+  await page.goto(await confirmLinkFor(email));
+  await expect(page).toHaveURL(/\/setup$/);
+
+  // 이 사장님의 매장만 수정이 조용히 건너뛰어지게 (테스트 DB에만, 끝나면 지운다)
+  const uid = dbValue(`select id from auth.users where email = '${email}'`);
+  const trigger = `e2e_skip_${stamp.replace(/\W/g, "")}`;
+  dbValue(`create or replace function public.e2e_skip_update() returns trigger language plpgsql as $$ begin return null; end $$`);
+  dbValue(`create trigger ${trigger} before update on public.companies for each row when (old.owner_id = '${uid}') execute function public.e2e_skip_update()`);
+  try {
+    await page.getByPlaceholder("플로에이드").fill("저장안되는꽃집");
+    await page.getByPlaceholder("myflower").fill(slug);
+    await expect(page.getByText("사용 가능한 URL입니다.")).toBeVisible();
+    await page.getByPlaceholder("홍길동").fill("새사장");
+    await page.getByPlaceholder("010-0000-0000").fill("01098765432");
+    await page.getByRole("button", { name: "시작하기" }).click();
+
+    await expect(page.getByText("매장 정보를 저장하지 못했어요.", { exact: false })).toBeVisible({ timeout: 20_000 });
+    await expect(page).toHaveURL(/\/setup$/);
+    expect(dbValue(`select slug like 'pending-%' from companies where owner_id = '${uid}'`)).toBe("t");
+    expect(dbValue(`select plan from company_subscriptions s join companies c on c.id = s.company_id where c.owner_id = '${uid}'`)).toBe("none");
+  } finally {
+    dbValue(`drop trigger if exists ${trigger} on public.companies`);
+  }
+
+  // 원인이 사라지면 같은 화면에서 다시 눌러 시작할 수 있다
+  await page.getByRole("button", { name: "시작하기" }).click();
+  await expect(page).toHaveURL(new RegExp(`/${slug}/admin/onboarding`), { timeout: 30_000 });
 });

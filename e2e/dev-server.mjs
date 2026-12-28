@@ -51,6 +51,8 @@ Object.assign(env, {
   TOSS_BILLING_SECRET_KEY: "test_sk_e2e_billing",
   NEXT_PUBLIC_TOSS_WIDGET_CLIENT_KEY: "test_ck_e2e_widget",
   NEXT_PUBLIC_TOSS_BILLING_CLIENT_KEY: "test_ck_e2e_billing",
+  // 예약 추가 AI 채우기 — Gemini 요청도 가짜(e2e/toss-mock.cjs)가 받는다
+  GEMINI_API_KEY: "e2e-gemini",
   // 서버가 api.tosspayments.com 으로 보내는 요청을 가짜 토스로 돌린다
   NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --require ${fileURLToPath(new URL("./toss-mock.cjs", import.meta.url))}`.trim(),
   ...parseEnv(".env.e2e"),

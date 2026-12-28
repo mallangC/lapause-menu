@@ -13,6 +13,10 @@
 //   빌링키 발급 /v1/billing/authorizations/issue (authKey) — e2e_ok_… 면 bk_{authKey}, 아니면 400
 //   정기결제 /v1/billing/{billingKey} — 빌링키에 decline 이 있으면 400 카드 거절, 아니면 DONE
 //
+// 가짜 Gemini — 예약 추가 AI 채우기(/api/ai/parse-reservation)가 보내는 generativelanguage.googleapis.com 요청
+//   붙여 넣은 글에 E2E_BUSY_ONCE_{표시} 가 있으면 그 표시로 처음 한 번만 503 (다시 시도하면 성공)
+//   E2E_BUSY_ALWAYS 면 늘 503, E2E_CUT 이면 길이 제한에 잘린 답(MAX_TOKENS), 그 밖은 정해진 값으로 성공
+//
 // 들어온 요청은 모두 e2e/.toss-calls.jsonl 에 한 줄씩 남긴다 — 테스트가 "취소 요청이 갔는지" 등을 확인한다.
 // 시크릿 키가 비어 있으면 실제 토스처럼 401 로 답한다 (테스트 서버 키 설정이 빠진 걸 바로 알 수 있게).
 const fs = require("node:fs");
@@ -20,6 +24,34 @@ const path = require("node:path");
 
 const LOG = path.join(__dirname, ".toss-calls.jsonl");
 const HOST = "https://api.tosspayments.com";
+const GEMINI = "https://generativelanguage.googleapis.com";
+/** E2E_BUSY_ONCE 표시로 이미 한 번 거절했는지 — 요청 기록 파일로 본다 (Next 가 여러 프로세스로 나눠 돌려도 맞게) */
+const busyOnceSeen = (mark) => {
+  try {
+    return fs.readFileSync(LOG, "utf8").includes(mark);
+  } catch {
+    return false;
+  }
+};
+
+const geminiAnswer = (status, body) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+function handleGemini(body) {
+  const text = body?.contents?.[0]?.parts?.[0]?.text ?? "";
+  const busy = { error: { code: 503, message: "The model is overloaded. Please try again later.", status: "UNAVAILABLE" } };
+  if (text.includes("E2E_BUSY_ALWAYS")) return geminiAnswer(503, busy);
+  const once = text.match(/E2E_BUSY_ONCE_\w+/);
+  if (once && !busyOnceSeen(once[0])) return geminiAnswer(503, busy);
+  if (text.includes("E2E_CUT")) {
+    return geminiAnswer(200, {
+      candidates: [{ content: { parts: [{ text: '{"ordererName": "잘린손' }] }, finishReason: "MAX_TOKENS" }],
+      usageMetadata: { candidatesTokenCount: 4096 },
+    });
+  }
+  const parsed = { ordererName: "에이아이손님", ordererPhone: "01055556666", requests: "가짜 Gemini 가 채운 요청 사항" };
+  return geminiAnswer(200, { candidates: [{ content: { parts: [{ text: JSON.stringify(parsed) }] }, finishReason: "STOP" }] });
+}
 
 const realFetch = globalThis.fetch;
 if (realFetch && !globalThis.__e2eTossMock) {
@@ -71,6 +103,23 @@ if (realFetch && !globalThis.__e2eTossMock) {
 
   globalThis.fetch = async function e2eFetch(input, init) {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input?.url;
+    if (typeof url === "string" && url.startsWith(GEMINI)) {
+      let body = {};
+      try {
+        body = init?.body ? JSON.parse(String(init.body)) : {};
+      } catch {
+        body = {};
+      }
+      const res = handleGemini(body);
+      const pathname = new URL(url).pathname;
+      const text = body?.contents?.[0]?.parts?.[0]?.text ?? "";
+      try {
+        fs.appendFileSync(LOG, JSON.stringify({ at: Date.now(), method: "POST", path: pathname, body: { text }, status: res.status }) + "\n");
+      } catch {
+        /* 기록 실패는 무시 */
+      }
+      return res;
+    }
     if (typeof url !== "string" || !url.startsWith(HOST)) return realFetch.call(this, input, init);
 
     const method = (init?.method ?? (typeof input === "object" && input?.method) ?? "GET").toUpperCase();
